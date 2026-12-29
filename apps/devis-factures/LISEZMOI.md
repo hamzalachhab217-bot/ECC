@@ -69,7 +69,8 @@ Relevé fait en décembre 2026, par recherche en ligne. Les pages officielles n'
 - `js/mise-en-page.js` place chaque élément sur la feuille ; `rendu-svg.js` et `rendu-pdf.js` dessinent la même mise en page à l'écran et dans le PDF.
 - `js/facturx.js` écrit le fichier XML joint au PDF.
 - `js/stockage.js` enregistre, `actions.js` change les données, `ecran-*.js` affichent.
-- `lib/` et `polices/` : bibliothèques et polices, avec leurs licences.
+- `style.css` porte tout l'aspect : les couleurs du thème clair et du thème sombre sont au début du fichier.
+- `lib/` et `polices/` : bibliothèques et polices, avec leurs licences. Geist sert à l'interface, Barlow aux documents et aux PDF.
 
 ## Tests
 

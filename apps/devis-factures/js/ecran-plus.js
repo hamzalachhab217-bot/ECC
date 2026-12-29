@@ -6,14 +6,13 @@
 
   const { html, useState, useMemo, useRef, useEffect } = racine.htmPreact;
   const { outils: O, calcul: C, documents: D, mentions: L, exports: X, assistant, ui, actions: A, ecrans: E } = racine.DF;
-  const { Icone, Texte, Zone, Nombre, Liste, Choix, Pli, Fenetre, Bouton, Vide, annoncer, confirmer, tenter, enregistrerFichier, fabriquerPdf } = ui;
+  const { Icone, PionEntreprise, Somme, Regle, Texte, Zone, Nombre, Liste, Choix, Pli, Fenetre, Bouton, Vide, annoncer, confirmer, tenter, enregistrerFichier, fabriquerPdf } = ui;
 
   /* ---------- menu ---------- */
 
   function Plus({ entreprise, donnees, nombre }) {
     const manque = E.aCompleter(entreprise);
     const entrees = [
-      ['entreprise', 'entreprise', 'Ton entreprise', manque.length ? 'Il manque : ' + manque.join(', ') : 'Coordonnées, logo, TVA, paiement'],
       ['catalogue', 'catalogue', 'Catalogue de prix', donnees.articles.length ? O.pluriel(donnees.articles.length, 'article') : 'Tes prestations et tes prix, prêts à ajouter'],
       ['modeles', 'modele', 'Modèles de devis', donnees.modeles.length ? O.pluriel(donnees.modeles.length, 'modèle') : 'Garde un devis type pour le refaire vite'],
       ['compta', 'compta', 'Comptabilité', 'Recettes, ventes, TVA, fichiers pour ton comptable'],
@@ -21,12 +20,12 @@
       ['entreprises', 'clients', 'Entreprises', nombre > 1 ? nombre + ' entreprises, une seule en cours' : 'Facturer aussi pour une autre entreprise'],
       ['aide', 'aide', 'Aide', 'Acompte, avoir, facture électronique']
     ];
-    return html`<div class="page-in etroit"><nav class="choix" aria-label="Réglages et outils">${entrees.map(([route, icone, nom, detail]) => html`<a key=${route} href=${'#' + route} id=${'plus-' + route}><${Icone} nom=${icone} /><strong>${nom}</strong><small>${detail}</small></a>`)}</nav></div>`;
+    return html`<div class="page-in etroit">
+      <a class="carte profil" href="#entreprise" id="plus-entreprise"><${PionEntreprise} entreprise=${entreprise} grand /><strong>${entreprise.nomCommercial || entreprise.nom}</strong><small>${manque.length ? 'Il manque : ' + manque.join(', ') : 'Coordonnées, logo, TVA, paiement'}</small><${Icone} nom="suite" /></a>
+      <nav class="choix" aria-label="Réglages et outils">${entrees.map(([route, icone, nom, detail]) => html`<a key=${route} href=${'#' + route} id=${'plus-' + route}><${Icone} nom=${icone} /><strong>${nom}</strong><small>${detail}</small></a>`)}</nav></div>`;
   }
 
   /* ---------- catalogue ---------- */
-
-  const uniteTexte = u => (u && u !== 'u' ? ' /\u00A0' + u : '');
 
   function FormulaireArticle({ article, nouveau, entreprise, fermer }) {
     const [a, setA] = useState(article);
@@ -65,7 +64,7 @@
     return html`<${Fenetre} titre="Coller depuis Excel" fermer=${fermer} pied=${html`<${Bouton} genre="principal" id="coller-ajouter" disabled=${!lus.length} action=${ajouter} patience="J\u2019enregistre…">${lus.length ? 'Ajouter ' + O.pluriel(lus.length, 'article') : 'Rien à ajouter'}<//>`}>
       <p>Dans ton tableau, sélectionne les colonnes désignation, unité et prix, copie-les, puis colle-les ici.</p>
       <${Zone} id="coller-texte" nom="Tes prix" valeur=${texte} changer=${setTexte} indice=${'Pose de carrelage\tm²\t45'} />
-      ${lus.length > 0 && html`<ul class="liste">${lus.slice(0, 6).map((l, i) => html`<li key=${i} class="rang"><strong>${l.designation}</strong><span class="montant">${l.prix === null ? 'sans prix' : O.prix(l.prix)}${uniteTexte(l.unite)}</span></li>`)}</ul>${lus.length > 6 && html`<p class="petit">Et ${lus.length - 6} de plus.</p>`}`}
+      ${lus.length > 0 && html`<ul class="liste">${lus.slice(0, 6).map((l, i) => html`<li key=${i} class="rang"><strong>${l.designation}</strong><span class="montant">${l.prix === null ? 'sans prix' : O.prix(l.prix)}</span><span class="sous">${E.parUnite(l.unite)}</span></li>`)}</ul>${lus.length > 6 && html`<p class="petit">Et ${lus.length - 6} de plus.</p>`}`}
     <//>`;
   }
 
@@ -77,10 +76,10 @@
     return html`<div class="page-in etroit">
       <div class="outils-liste">
         <div class="recherche"><${Icone} nom="chercher" /><input id="articles-recherche" type="search" aria-label="Chercher un article" placeholder="Chercher un article" value=${q} onInput=${e => setQ(e.target.value)} /></div>
-        <button type="button" class="b principal" id="article-nouveau" onClick=${nouveau}><${Icone} nom="ajouter" />Article</button>
+        <button type="button" class="b vif flottant" id="article-nouveau" onClick=${nouveau}><${Icone} nom="ajouter" />Article</button>
       </div>
-      <div style="margin:12px 0"><button type="button" class="b nu" id="article-coller" onClick=${() => setOuvre({ coller: true })}>Coller une liste depuis Excel</button></div>
-      ${vus.length ? html`<ul class="liste">${vus.map(a => html`<li key=${a.id}><button type="button" class="rang" onClick=${() => setOuvre({ article: a })}><strong>${a.designation}</strong><span class="montant">${a.prix === null || a.prix === undefined ? 'sans prix' : O.prix(a.prix)}${uniteTexte(a.unite)}</span>${a.description && html`<span class="sous">${a.description}</span>`}</button></li>`)}</ul>`
+      <button type="button" class="b petit-b coller" id="article-coller" onClick=${() => setOuvre({ coller: true })}><${Icone} nom="copier" />Coller une liste depuis Excel</button>
+      ${vus.length ? html`<ul class="liste">${vus.map(a => html`<li key=${a.id}><button type="button" class="rang" onClick=${() => setOuvre({ article: a })}><strong>${a.designation}</strong><span class="montant">${a.prix === null || a.prix === undefined ? 'sans prix' : O.prix(a.prix)}</span><span class="sous large">${[E.parUnite(a.unite), a.description].filter(Boolean).join(', ')}</span></button></li>`)}</ul>`
         : html`<${Vide}>${q ? 'Rien ne correspond.' : 'Ajoute tes prestations ici, ou depuis un devis avec « Garder dans le catalogue ». Elles te seront proposées dès que tu commences à écrire une ligne.'}<//>`}
       ${ouvre && ouvre.article && html`<${FormulaireArticle} nouveau=${ouvre.nouveau} article=${ouvre.article} entreprise=${entreprise} fermer=${() => setOuvre(null)} />`}
       ${ouvre && ouvre.coller && html`<${CollerPrix} entreprise=${entreprise} donnees=${donnees} fermer=${() => setOuvre(null)} />`}
@@ -101,11 +100,11 @@
       ${donnees.modeles.length ? html`<ul class="liste">${donnees.modeles.map(m => {
         const total = C.calculer({ ...m, lignes: D.lignesPour(m.lignes, entreprise), modeTva: D.modeTvaPour(entreprise) });
         return html`<li key=${m.id}><button type="button" class="rang" onClick=${() => { setNom(m.nom); setOuvre(m); }}><strong>${m.nom}</strong><span class="montant">${total.ttc ? O.euros(total.ttc) : ''}</span><span class="sous">${O.pluriel(m.lignes.filter(C.estLigne).length, 'ligne')}</span></button></li>`;
-      })}</ul>` : html`<${Vide} action=${html`<a class="b" href="#devis">Voir les devis</a>`}>Ouvre un devis que tu refais souvent, puis touche « Garder comme modèle ». Il t\u2019attendra ici, avec ses lignes et ses prix.<//>`}
-      <p class="petit" style="margin-top:18px">Des modèles de départ (salle de bain, peinture, étanchéité…) sont aussi proposés quand tu crées un devis.</p>
+      })}</ul>` : html`<${Vide} action=${html`<a class="b" href="#devis">Voir les devis</a>`}>Ouvre un devis que tu refais souvent, puis touche « En faire un modèle ». Il t\u2019attendra ici, avec ses lignes et ses prix.<//>`}
+      <p class="petit fin-fiche suite">Des modèles de départ (salle de bain, peinture, étanchéité…) sont aussi proposés quand tu crées un devis.</p>
       ${ouvre && html`<${Fenetre} titre="Modèle" fermer=${() => setOuvre(null)} pied=${html`<button type="button" class="b danger" onClick=${() => supprimer(ouvre)}>Supprimer</button><button type="button" class="b principal" id="modele-utiliser" onClick=${() => A.ouvrirNouveau(A.devisDepuisModele(entreprise, ouvre))}>Faire un devis</button>`}>
         <${Texte} id="modele-renommer" nom="Nom" valeur=${nom} changer=${setNom} onBlur=${() => { if (nom.trim() && nom.trim() !== ouvre.nom) A.garder('modeles', { ...ouvre, nom: nom.trim() }); }} autocomplete="off" />
-        <ul class="liste">${ouvre.lignes.map(l => (l.type === 'titre' ? html`<li key=${l.id} class="rang"><h3>${l.designation}</h3></li>` : html`<li key=${l.id} class="rang"><strong style="white-space:normal">${l.designation}</strong><span class="montant">${C.aUnPrix(l) ? O.prix(l.prix) + uniteTexte(l.unite) : ''}</span></li>`))}</ul>
+        <ul class="liste">${ouvre.lignes.map(l => (l.type === 'titre' ? html`<li key=${l.id} class="rang"><h3>${l.designation}</h3></li>` : html`<li key=${l.id} class="rang"><strong class="entier">${l.designation}</strong><span class="montant">${C.aUnPrix(l) ? O.prix(l.prix) : ''}</span>${C.aUnPrix(l) && html`<span class="sous">${E.parUnite(l.unite)}</span>`}</li>`))}</ul>
         <p class="petit">Pour changer les lignes : fais un devis avec, corrige-le, et garde-le comme nouveau modèle.</p>
       <//>`}
     </div>`;
@@ -153,30 +152,26 @@
     const sauver = (quoi, lignes) => enregistrerFichier(nomFichier(entreprise, quoi, p) + '.csv', new TextEncoder().encode(X.csv(lignes)), 'text/csv');
     const suivante = X.periode(genre, X.decaler(genre, reference, 1));
     const total = (nom, montant, fort) => html`<div class=${fort ? 'net' : ''}><span>${nom}</span><span class="montant">${O.euros(montant)}</span></div>`;
-    const tableTva = (titre, lignes) => html`<h3 style="margin-top:6px">${titre}</h3>${lignes.length ? html`<table class="chiffres"><thead><tr><th>Taux</th><th>Base HT</th><th>TVA</th></tr></thead><tbody>${lignes.map(t => html`<tr key=${t.taux}><td>${O.nombre(t.taux)} %</td><td class="montant">${O.euros(t.base)}</td><td class="montant">${O.euros(t.montant)}</td></tr>`)}</tbody></table>` : html`<p class="petit">Rien sur cette période.</p>`}`;
+    const tableTva = (titre, lignes) => html`<h3>${titre}</h3>${lignes.length ? html`<table class="chiffres"><thead><tr><th>Taux</th><th>Base HT</th><th>TVA</th></tr></thead><tbody>${lignes.map(t => html`<tr key=${t.taux}><td>${O.nombre(t.taux)} %</td><td class="montant">${O.euros(t.base)}</td><td class="montant">${O.euros(t.montant)}</td></tr>`)}</tbody></table>` : html`<p class="petit">Rien sur cette période.</p>`}`;
 
     return html`<div class="page-in etroit">
       <${Choix} id="compta-genre" nom="Période" masquerNom valeur=${genre} changer=${setGenre} options=${[['mois', 'Mois'], ['trimestre', 'Trimestre'], ['annee', 'Année']]} />
-      <div style="display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;text-align:center;margin:12px 0 6px">
+      <div class="periode">
         <button type="button" class="rond" aria-label="Période précédente" onClick=${() => setReference(X.decaler(genre, reference, -1))}><${Icone} nom="retour" /></button>
         <h2 aria-live="polite">${p.nom}</h2>
         <button type="button" class="rond" aria-label="Période suivante" disabled=${suivante.debut > jour} onClick=${() => setReference(X.decaler(genre, reference, 1))}><${Icone} nom="suite" /></button>
       </div>
 
-      <section class="bloc" style="border-top:0"><h2>Encaissé</h2>
-        <div class="totaux">
-          ${Object.entries(recettes.parNature).map(([n, m]) => total(L.NATURES[n] || n, m))}
-          <div class="grand"><span>Total reçu</span><span class="montant">${O.euros(recettes.total)}</span></div>
-        </div>
+      <section class="bloc"><h2>Encaissé</h2>
+        <p class="gros"><${Somme} centimes=${recettes.total} /></p>
+        ${Object.keys(recettes.parNature).length > 1 && html`<div class="totaux">${Object.entries(recettes.parNature).map(([n, m]) => total(L.NATURES[n] || n, m))}</div>`}
         ${entreprise.forme === 'micro' && html`<p class="petit">C\u2019est le chiffre d\u2019affaires à déclarer à l\u2019Urssaf pour la période : l\u2019argent reçu, pas les factures envoyées.</p>`}
         ${recettes.recus.length > 0 && html`<${Bouton} id="compta-recettes" genre="large" icone="telecharger" action=${() => sauver('Livre-des-recettes', recettes.lignes)}>Livre des recettes, pour Excel<//>`}
       </section>
 
       <section class="bloc"><h2>Facturé</h2>
-        <div class="totaux">
-          ${reel && html`${total('Total HT', ventes.ht)}${total('TVA', ventes.tva)}`}
-          ${total(reel ? 'Total TTC' : 'Total', ventes.ttc, true)}
-        </div>
+        <p class="gros"><${Somme} centimes=${ventes.ttc} /></p>
+        ${reel && html`<div class="totaux">${total('Total HT', ventes.ht)}${total('TVA', ventes.tva)}${total('Total TTC', ventes.ttc, true)}</div>`}
         <p class="petit">${ventes.factures.length ? O.pluriel(ventes.factures.length, 'document émis', 'documents émis') + ', avoirs déduits.' : 'Aucune facture émise sur cette période.'}</p>
         ${ventes.factures.length > 0 && html`<${Bouton} id="compta-ventes" genre="large" icone="telecharger" action=${() => sauver('Journal-des-ventes', ventes.lignes)}>Journal des ventes, pour Excel<//>`}
         <${Archive} entreprise=${entreprise} factures=${ventes.factures} p=${p} />
@@ -188,10 +183,10 @@
       </section>`}
 
       ${seuils.length > 0 && html`<section class="bloc"><h2>Plafonds ${annee}</h2>
-        ${seuils.map(s => { const part = (s.valeur / s.plafond) * 100; return html`<div class="jauge" key=${s.nom}>
-          <div style="display:flex;justify-content:space-between;gap:12px"><span>${s.nom}</span><span class="montant">${O.eurosRonds(s.valeur)} sur ${O.eurosRonds(s.plafond)}</span></div>
-          <div class="piste" role="img" aria-label=${O.nombre(part, 0) + ' % du plafond'}><i class=${part >= 100 ? 'trop' : ''} style=${'width:' + Math.min(100, Math.max(0, part)) + '%'}></i></div>
-          ${part >= 80 && html`<p class="petit">${part >= 100 ? 'Plafond dépassé : appelle ton comptable ou les impôts sans attendre.' : 'Tu approches du plafond.'}</p>`}
+        ${seuils.map(s => { const part = (s.valeur / s.plafond) * 100; return html`<div class="delai" key=${s.nom}>
+          <${Regle} part=${part} limite=${part >= 100 ? 0 : undefined} nom=${s.nom + ' : ' + O.nombre(part, 0) + ' % du plafond'} />
+          <p class="bouts"><span><strong>${s.nom}</strong></span><span class="montant">${O.eurosRonds(s.valeur)} sur ${O.eurosRonds(s.plafond)}</span></p>
+          ${part >= 80 && html`<p class=${'note ' + (part >= 100 ? 'rouge' : 'jaune')}>${part >= 100 ? 'Plafond dépassé : appelle ton comptable ou les impôts sans attendre.' : 'Tu approches du plafond.'}</p>`}
         </div>`; })}
         <p class="petit">Plafonds valables de 2026 à 2028, comptés sur l\u2019argent encaissé. L\u2019année de création, ils se réduisent selon le nombre de jours d\u2019activité.</p>
       </section>`}
@@ -225,7 +220,7 @@
     };
     const derniere = A.preferences.lire('sauvegarde');
     return html`<div class="page-in etroit"><div class="champs">
-      <p>${claude ? 'Tes données sont enregistrées avec cette application, dans Claude. Tu les retrouves sur ton téléphone et sur ton ordinateur.' : 'Dans cette fenêtre, tes données restent sur cet appareil, dans ce navigateur. Si tu l\u2019effaces, elles partent avec : fais des sauvegardes.'}</p>
+      <p class="chapeau">${claude ? 'Tes données sont enregistrées avec cette application, dans Claude. Tu les retrouves sur ton téléphone et sur ton ordinateur.' : 'Dans cette fenêtre, tes données restent sur cet appareil, dans ce navigateur. Si tu l\u2019effaces, elles partent avec : fais des sauvegardes.'}</p>
       <${Bouton} id="sauvegarde-faire" genre="principal large" icone="telecharger" action=${garder}>Enregistrer une sauvegarde<//>
       <p class="petit">${derniere ? 'Dernière sauvegarde depuis cet appareil : ' + O.dateLongue(derniere) + '. ' : ''}Fais-en une par mois. Les factures se gardent 10 ans : télécharge aussi leurs PDF depuis la comptabilité.</p>
       <section class="bloc"><h2>Remettre une sauvegarde</h2>
@@ -271,7 +266,7 @@
       'Ce n\u2019est pas un logiciel de caisse certifié. Elle ne remplace pas ton comptable : les textes de loi sont ceux de décembre 2026, fais relire tes premiers documents.']]
   ];
 
-  const Aide = () => html`<div class="page-in etroit"><div>${AIDE.map(([question, reponses], i) => html`<${Pli} key=${i} id=${'aide-' + i} nom=${question}>${reponses.map((r, j) => html`<p key=${j}>${r}</p>`)}<//>`)}</div></div>`;
+  const Aide = () => html`<div class="page-in etroit"><div class="liste liste-plis">${AIDE.map(([question, reponses], i) => html`<${Pli} key=${i} id=${'aide-' + i} nom=${question}>${reponses.map((r, j) => html`<p key=${j}>${r}</p>`)}<//>`)}</div></div>`;
 
   Object.assign(E, { Plus, Catalogue, Modeles, Compta, Sauvegarde, Aide });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

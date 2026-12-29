@@ -7,7 +7,7 @@
 
   const { html, useState, useEffect, useMemo } = racine.htmPreact;
   const { outils: O, calcul: C, documents: D, mentions: L, ui, actions: A, ecrans: E } = racine.DF;
-  const { Icone, Texte, Zone, Nombre, DateChamp, Liste, Choix, Bascule, Pli, Fenetre, Bouton, Feuilles, FeuillesSouples, annoncer, confirmer, useCapacite } = ui;
+  const { Icone, Pion, Texte, Zone, Nombre, DateChamp, Liste, Choix, Bascule, Pli, Fenetre, Bouton, Feuilles, FeuillesSouples, annoncer, confirmer, useCapacite } = ui;
 
   /* ---------- client ---------- */
 
@@ -27,7 +27,7 @@
     if (c && c.nom) {
       const lignes = O.adresseLignes(c);
       return html`<section class="bloc" id="bloc-client"><h2>Client</h2>
-        <div class="carte-client">
+        <div class="carte-client"><${Pion} nom=${c.nom} />
           <div><strong>${c.nom}</strong><address>${lignes.length ? lignes.join(', ') : 'Adresse à compléter'}</address></div>
           ${fiche && !fige && html`<button type="button" class="rond" aria-label="Modifier le client" onClick=${() => setFormulaire({ client: fiche })}><${Icone} nom="crayon" /></button>`}
         </div>
@@ -76,7 +76,7 @@
         ${devis && html`<${DateChamp} id="doc-validite" nom="Valable jusqu\u2019au" valeur=${doc.validite} changer=${validite => changer({ validite })} />`}
         ${!devis && doc.type !== 'avoir' && html`<${DateChamp} id="doc-echeance" nom="À payer avant le" valeur=${doc.echeance} changer=${echeance => changer({ echeance })} />`}
       </div>
-      ${doc.type !== 'avoir' && html`<div><${Pli} id="pli-chantier" nom=${devis ? 'Adresse du chantier' : 'Chantier et date de la prestation'} resume=${[chantier.nom, adresse].filter(Boolean).join(', ') || 'La même que celle du client'} ouvert=${false}>
+      ${doc.type !== 'avoir' && html`<div class="plis"><${Pli} id="pli-chantier" nom=${devis ? 'Adresse du chantier' : 'Chantier et date de la prestation'} resume=${[chantier.nom, adresse].filter(Boolean).join(', ') || 'La même que celle du client'} ouvert=${false}>
         <${Texte} id="chantier-nom" nom="Nom du chantier" option valeur=${chantier.nom} changer=${nom => poserChantier({ nom })} autocomplete="off" />
         <${Zone} id="chantier-adresse" nom="Adresse" une valeur=${chantier.adresse} changer=${a => poserChantier({ adresse: a })} />
         <div class="ville">
@@ -136,7 +136,7 @@
     const a = doc.acompte || {};
     const typeAcompte = a.valeur > 0 || a.saisie ? a.type : '';
     const particulier = !L.estPro(doc.client);
-    return html`<section class="bloc" id="bloc-conditions"><h2>Conditions</h2><div>
+    return html`<section class="bloc" id="bloc-conditions"><h2>Conditions</h2><div class="plis">
       <${Pli} id="pli-paiement" nom="Acompte et paiement" resume=${L.paiementDevis(doc, entreprise)}>
         <${Choix} id="acompte-type" nom="Acompte à la commande" valeur=${typeAcompte} changer=${t => changer({ acompte: t ? { type: t, valeur: a.type === t && a.valeur ? a.valeur : t === 'pct' ? 30 : 0, saisie: true } : { type: 'pct', valeur: 0 } })} options=${[['', 'Aucun'], ['pct', 'En %'], ['montant', 'En €']]} />
         ${typeAcompte && html`<${Nombre} id="acompte-valeur" nom=${typeAcompte === 'pct' ? 'Acompte en %' : 'Acompte en €'} unite=${typeAcompte === 'pct' ? '%' : '€'} max=${2} valeur=${a.valeur || null} changer=${v => changer({ acompte: { type: typeAcompte, valeur: Math.max(0, typeAcompte === 'pct' ? Math.min(100, v || 0) : v || 0), saisie: true } })} aide=${calcul.acompte ? 'Soit ' + O.euros(calcul.acompte) + '.' : ''} />`}
@@ -178,7 +178,7 @@
     const r = doc.retenue;
     const avoir = doc.type === 'avoir';
     const notes = (doc.conditions && doc.conditions.notes) || '';
-    return html`<section class="bloc" id="bloc-conditions"><h2>Mentions</h2><div>
+    return html`<section class="bloc" id="bloc-conditions"><h2>Mentions</h2><div class="plis">
       ${!avoir && doc.type !== 'acompte' && html`<${Pli} id="pli-retenue" nom="Retenue de garantie" resume=${r ? O.nombre(r.taux) + ' % gardés par le client pendant un an' : 'Aucune'}>
         <${Bascule} id="retenue-facture" valeur=${!!r} changer=${v => changer({ retenue: v ? { taux: 5, liberation: '', libereeLe: '' } : null })}>Le client garde une retenue de garantie<//>
         ${r && html`<${Nombre} id="retenue-taux" nom="Taux" unite="%" max=${2} valeur=${r.taux} changer=${v => changer({ retenue: { ...r, taux: v || 0 } })} aide="5 % au maximum." />`}
@@ -235,7 +235,7 @@
   function Apercu({ doc, entreprise, fermer }) {
     const [grand, setGrand] = useState(false);
     return html`<${Fenetre} titre="Aperçu" genre="plein" fermer=${fermer} pied=${html`<button type="button" class="b" onClick=${() => setGrand(!grand)}>${grand ? 'Voir la page entière' : 'Agrandir'}</button><button type="button" class="b principal" onClick=${fermer}>Fermer</button>`}>
-      <div style="overflow-x:auto"><${Feuilles} doc=${doc} entreprise=${entreprise} grand=${grand} /></div>
+      <div class="defile"><${Feuilles} doc=${doc} entreprise=${entreprise} grand=${grand} /></div>
     <//>`;
   }
 
@@ -265,14 +265,14 @@
           ${!doc.avancement && html`<${E.BlocLignes} doc=${doc} calcul=${calcul} changer=${changer} entreprise=${entreprise} donnees=${donnees} lirePhoto=${claude && !avoir && (() => setFenetre('lire'))} />`}
           <${BlocTotaux} doc=${doc} calcul=${calcul} changer=${changer} />
           ${devis ? html`<${ConditionsDevis} doc=${doc} changer=${changer} entreprise=${entreprise} calcul=${calcul} />` : html`<${ConditionsFacture} doc=${doc} changer=${changer} entreprise=${entreprise} />`}
-          <div style="padding-top:18px"><button type="button" class="b nu danger" id="doc-supprimer" onClick=${supprimer}><${Icone} nom="poubelle" />Supprimer ${devis ? 'ce devis' : 'ce brouillon'}</button></div>
+          <div><button type="button" class="b nu danger" id="doc-supprimer" onClick=${supprimer}><${Icone} nom="poubelle" />Supprimer ${devis ? 'ce devis' : 'ce brouillon'}</button></div>
         </div>
         <div class="vue"><${FeuillesSouples} doc=${doc} entreprise=${entreprise} /></div>
       </div>
       <div class="barre-actions">
         <div class="total"><strong class="montant">${O.euros(calcul.net)}</strong><span>${calcul.retenue ? 'à payer' : doc.modeTva === 'normale' ? 'TTC' : 'total'}</span></div>
         <button type="button" class="b apercevoir" id="doc-apercu" onClick=${() => setFenetre('apercu')}><${Icone} nom="oeil" />Aperçu</button>
-        <button type="button" class="b principal" id="doc-valider" onClick=${() => setFenetre('valider')}>${devis ? 'Valider' : 'Émettre'}</button>
+        <button type="button" class="b vif" id="doc-valider" onClick=${() => setFenetre('valider')}>${devis ? 'Valider' : 'Émettre'}</button>
       </div>
       ${fenetre === 'apercu' && html`<${Apercu} doc=${doc} entreprise=${entreprise} fermer=${() => setFenetre('')} />`}
       ${fenetre === 'valider' && html`<${Validation} doc=${doc} entreprise=${entreprise} donnees=${donnees} changer=${changer} fermer=${() => setFenetre('')} />`}

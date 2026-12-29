@@ -17,7 +17,7 @@
     return fait;
   }
 
-  const BoutonPdf = ({ doc, entreprise, genre = '', children }) => html`<${Bouton} id="doc-pdf" genre=${genre} icone="telecharger" action=${() => sortirPdf(doc, entreprise)} patience="Je prépare le PDF…">${children || 'PDF'}<//>`;
+  const BoutonPdf = ({ doc, entreprise, genre = '', tuile, children }) => html`<${Bouton} id="doc-pdf" genre=${genre} tuile=${tuile} icone="telecharger" action=${() => sortirPdf(doc, entreprise)} patience="Je prépare le PDF…">${children || 'PDF'}<//>`;
 
   /* ---------- envoyer ---------- */
 
@@ -179,11 +179,10 @@
     return html`<${Fenetre} titre="Facturer ce devis" fermer=${fermer} pied=${html`<button type="button" class="b" onClick=${fermer}>Annuler</button><button type="button" class="b principal" id="facturer-creer" disabled=${pasAcompte || !!trop} onClick=${creer}>Continuer</button>`}>
       ${suivi.brouillons.length > 0 && html`<p class="note jaune">Un brouillon de facture existe déjà pour ce devis. <a href=${'#facture-' + suivi.brouillons[0].id} onClick=${fermer}>Ouvrir le brouillon</a></p>`}
       <${Choix} id="facturer-genre" nom="Que veux-tu facturer ?" piles valeur=${genre} changer=${setGenre} options=${choix} />
-      ${genre === 'acompte' && html`<div class="deux">
-        <${Choix} id="facturer-type" nom="Montant" valeur=${type} changer=${t => { setType(t); setValeur(t === 'pct' ? 30 : null); }} options=${[['pct', 'En %'], ['montant', 'En € TTC']]} />
-        <${Nombre} id="facturer-valeur" nom=${type === 'pct' ? 'Pourcentage' : 'Somme'} unite=${type === 'pct' ? '%' : '€'} max=${2} valeur=${valeur} changer=${v => setValeur(v === null ? null : Math.max(0, type === 'pct' ? Math.min(100, v) : v))} />
-      </div>
-      ${trop ? html`<p class="note rouge" role="alert">${trop}</p>` : montantAcompte > 0 && html`<p class="petit" id="facturer-montant" role="status">Facture d\u2019acompte de ${O.euros(montantAcompte)}${devis.modeTva === 'normale' ? ' TTC' : ''}.</p>`}`}
+      ${genre === 'acompte' && html`
+        <${Choix} id="facturer-type" nom="Montant de l\u2019acompte" valeur=${type} changer=${t => { setType(t); setValeur(t === 'pct' ? 30 : null); }} options=${[['pct', 'En pourcentage'], ['montant', 'En euros']]} />
+        <${Nombre} id="facturer-valeur" nom=${type === 'pct' ? 'Pourcentage du devis' : devis.modeTva === 'normale' ? 'Somme TTC' : 'Somme'} unite=${type === 'pct' ? '%' : '€'} max=${2} valeur=${valeur} changer=${v => setValeur(v === null ? null : Math.max(0, type === 'pct' ? Math.min(100, v) : v))} />
+        ${trop ? html`<p class="note rouge" role="alert">${trop}</p>` : montantAcompte > 0 && html`<p class="petit" id="facturer-montant" role="status">Facture d\u2019acompte de ${O.euros(montantAcompte)}${devis.modeTva === 'normale' ? ' TTC' : ''}.</p>`}`}
       ${genre === 'situation' && html`<${Nombre} id="facturer-avance" nom="Avancement global du chantier" option unite="%" max=${2} valeur=${avance} changer=${v => setAvance(v === null ? null : Math.max(0, Math.min(100, v)))} aide="Tu pourras ajuster ligne par ligne juste après." />`}
       ${genre === 'acompte' && ouvertureAcompte > jour && html`<p class="note rouge">Devis signé chez le client le ${O.dateFr(devis.signeLe)} : tu ne peux rien encaisser avant le ${O.dateFr(ouvertureAcompte)}.</p>`}
       <div class="totaux"><div><span>Devis</span><span class="montant">${O.euros(suivi.totaux.ttc)}</span></div><div class="doux"><span>Déjà facturé</span><span class="montant">${O.euros(suivi.factureTtc)}</span></div><div class="net"><span>Reste</span><span class="montant">${O.euros(suivi.resteTtc)}</span></div></div>

@@ -454,7 +454,7 @@
       } else if ((s.code === 'attente' || s.code === 'avoir') && !f.envoyeLe) {
         taches.push({ genre: 'envoyer', poids: 700, doc: f, montant: ttcDe(f), titre: 'Envoyer ' + (f.type === 'avoir' ? 'l\u2019avoir' : 'la facture') + ' à ' + nom, detail: f.numero + ' du ' + O.dateFr(f.date) });
       } else if (s.code === 'brouillon') {
-        taches.push({ genre: 'brouillon', poids: 300, doc: f, montant: ttcDe(f), titre: 'Finir ' + (f.type === 'avoir' ? 'l\u2019avoir' : 'la facture') + ' de ' + nom, detail: 'Brouillon du ' + O.dateFr(f.date) });
+        taches.push({ genre: 'brouillon', poids: 300, doc: f, montant: ttcDe(f), titre: 'Finir ' + (f.type === 'avoir' ? 'l\u2019avoir' : 'la facture') + (f.client && f.client.nom ? ' de ' + nom : f.type === 'avoir' ? ' commencé' : ' commencée'), detail: 'Brouillon du ' + O.dateFr(f.date) });
       }
     }
     for (const d of devis) {
@@ -470,7 +470,7 @@
         const age = O.ecartJours(d.relanceLe || envoye, jour);
         if (age >= 7) taches.push({ genre: 'relanceDevis', poids: 500 + age, doc: d, montant: suivi.totaux.ttc, titre: 'Demander une réponse à ' + nom, detail: 'Devis ' + d.numero + ' envoyé il y a ' + O.pluriel(O.ecartJours(envoye, jour), 'jour') });
       } else if (s.code === 'brouillon') {
-        taches.push({ genre: 'brouillon', poids: 200, doc: d, montant: suivi.totaux.ttc, titre: 'Finir le devis de ' + nom, detail: 'Brouillon du ' + O.dateFr(d.date) });
+        taches.push({ genre: 'brouillon', poids: 200, doc: d, montant: suivi.totaux.ttc, titre: 'Finir le devis ' + (d.client && d.client.nom ? 'de ' + nom : 'commencé'), detail: 'Brouillon du ' + O.dateFr(d.date) });
       }
     }
     return taches.sort((a, b) => b.poids - a.poids);

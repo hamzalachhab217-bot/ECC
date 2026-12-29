@@ -11,6 +11,10 @@
 
   const uniteTexte = u => (u === 'u' ? '' : ' ' + u);
 
+  /** Ce que compte un prix du catalogue : « Par m² », « Au forfait ». */
+  const PAR = { u: 'À l\u2019unité', forfait: 'Au forfait', 'ens.': 'L\u2019ensemble', h: 'De l\u2019heure' };
+  const parUnite = u => PAR[u || 'u'] || 'Par ' + u;
+
   /** « 12 m² × 45,00 € » */
   function detailLigne(ligne, normale) {
     if (!C.aUnPrix(ligne)) return null;
@@ -61,7 +65,7 @@
       <button type="button" class="rond" aria-label="Dupliquer" onClick=${gestes.dupliquer}><${Icone} nom="copier" /></button>
       <button type="button" class="rond" aria-label="Supprimer la ligne" onClick=${gestes.supprimer}><${Icone} nom="poubelle" /></button>
       <span class="pousse"></span>
-      <button type="button" class="b petit-b" onClick=${gestes.fermer}>Terminé</button>
+      <button type="button" class="b principal petit-b" onClick=${gestes.fermer}>Terminé</button>
     </div>`;
 
     if (ligne.type === 'titre') {
@@ -82,15 +86,15 @@
         <${Nombre} id=${id + '-prix'} nom=${normale ? 'Prix HT' : 'Prix'} unite="€" min=${2} valeur=${ligne.prix} changer=${prix => poser({ prix })} />
         ${normale
           ? html`<${Liste} id=${id + '-tva'} nom="TVA" valeur=${ligne.tva} changer=${tva => poser({ tva })} options=${D.TAUX_TVA.map(t => [t, O.nombre(t) + ' %'])} />`
-          : html`<div class="champ"><span class="nom">Total</span><p style="padding:11px 0" class="montant">${C.aUnPrix(ligne) ? O.euros(montant) : ''}</p></div>`}
+          : html`<div class="champ"><div class="boite"><span class="nom">Total</span><p class="montant">${C.aUnPrix(ligne) ? O.euros(montant) : ''}</p></div></div>`}
       </div>
       ${plus && html`<div class="deux"><${Nombre} id=${id + '-remise'} nom="Remise" unite="%" max=${2} valeur=${ligne.remise || null} changer=${r => poser({ remise: r && r > 0 ? Math.min(100, r) : 0 })} />
         ${doc.type === 'devis' && html`<${Bascule} id=${id + '-option'} valeur=${ligne.option} changer=${option => poser({ option })} detail="Proposée au client, hors total">En option<//>`}</div>`}
-      <div class="boutons">
-        ${!detail && html`<button type="button" class="b nu petit-b" onClick=${() => setDetail(true)}>Ajouter un détail</button>`}
-        ${!plus && html`<button type="button" class="b nu petit-b" onClick=${() => setPlus(true)}>${doc.type === 'devis' ? 'Remise, option' : 'Remise'}</button>`}
-        ${claude && ligne.designation.trim().length > 3 && html`<${Bouton} genre="nu petit-b" action=${mieuxEcrire} patience="Claude réécrit…">Mieux écrire<//>`}
-        ${ligne.designation.trim() && C.aUnPrix(ligne) && html`<button type="button" class="b nu petit-b" onClick=${() => A.garderArticle(entreprise, ligne)}>Garder dans le catalogue</button>`}
+      <div class="boutons options">
+        ${!detail && html`<button type="button" class="b petit-b" onClick=${() => setDetail(true)}>Ajouter un détail</button>`}
+        ${!plus && html`<button type="button" class="b petit-b" onClick=${() => setPlus(true)}>${doc.type === 'devis' ? 'Remise, option' : 'Remise'}</button>`}
+        ${claude && ligne.designation.trim().length > 3 && html`<${Bouton} genre="petit-b" action=${mieuxEcrire} patience="Claude réécrit…">Mieux écrire<//>`}
+        ${ligne.designation.trim() && C.aUnPrix(ligne) && html`<button type="button" class="b petit-b" onClick=${() => A.garderArticle(entreprise, ligne)}>Garder dans le catalogue</button>`}
       </div>
       ${barre}`;
   }
@@ -102,7 +106,7 @@
     const vus = articles.filter(a => O.contient([a.designation, a.description], q));
     return html`<${Fenetre} titre="Ton catalogue" fermer=${fermer} pied=${html`<button type="button" class="b principal" disabled=${!choisis.length} onClick=${() => ajouter(articles.filter(a => choisis.includes(a.id)))}>${choisis.length ? 'Ajouter ' + O.pluriel(choisis.length, 'ligne') : 'Choisis des lignes'}</button>`}>
       <div class="recherche"><${Icone} nom="chercher" /><input id="catalogue-choix" type="search" aria-label="Chercher dans le catalogue" placeholder="Chercher" value=${q} onInput=${e => setQ(e.target.value)} /></div>
-      <ul class="lu">${vus.map(a => html`<li key=${a.id}><label for=${'cat-' + a.id}><input id=${'cat-' + a.id} type="checkbox" checked=${choisis.includes(a.id)} onChange=${e => setChoisis(l => (e.target.checked ? [...l, a.id] : l.filter(x => x !== a.id)))} /><span>${a.designation}</span><span class="montant">${O.prix(a.prix)}${uniteTexte(a.unite) && ' /' + uniteTexte(a.unite)}</span></label></li>`)}</ul>
+      <ul class="lu">${vus.map(a => html`<li key=${a.id}><label for=${'cat-' + a.id}><input id=${'cat-' + a.id} type="checkbox" checked=${choisis.includes(a.id)} onChange=${e => setChoisis(l => (e.target.checked ? [...l, a.id] : l.filter(x => x !== a.id)))} /><span>${a.designation}<br /><span class="petit">${parUnite(a.unite)}</span></span><span class="montant">${O.prix(a.prix) || 'sans prix'}</span></label></li>`)}</ul>
       ${!vus.length && html`<p class="petit">Rien ne correspond.</p>`}
     <//>`;
   }
@@ -182,24 +186,24 @@
     };
     return html`<section class="bloc" id="bloc-lignes"><h2>Avancement</h2>
       <p class="petit">Pour chaque ligne, écris ce qui est fait depuis le début du chantier, en pourcentage.</p>
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end">
-        <${Nombre} id="avancement-tout" nom="Même avancement partout" unite="%" max=${2} valeur=${tout} changer=${setTout} />
+      <div class="avec-bouton">
+        <${Nombre} id="avancement-tout" nom="Tout le chantier" unite="%" max=${2} valeur=${tout} changer=${setTout} />
         <button type="button" class="b" onClick=${appliquer} disabled=${tout === null}>Appliquer</button>
       </div>
       <div class="lignes">${doc.lignes.map(l => {
-        if (l.type === 'titre') return html`<div key=${l.id} class="ligne-doc titre" style="padding:10px 12px"><h3>${l.designation}</h3></div>`;
+        if (l.type === 'titre') return html`<div key=${l.id} class="ligne-doc titre"><h3>${l.designation}</h3></div>`;
         if (!C.estLigne(l)) return null;
         const r = calcul.lignes.get(l.id);
         const recul = (l.cumul || 0) < (l.precedent || 0);
-        return html`<div key=${l.id} class="ligne-doc" style="display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:4px 14px;padding:12px 0;align-items:center">
+        return html`<div key=${l.id} class="ligne-doc avance">
           <div><strong>${l.designation}</strong><p class="petit">${O.euros(r.marche)}${l.precedent ? ', déjà facturé à ' + O.nombre(l.precedent) + ' %' : ''}</p></div>
           <${Nombre} id=${'av-' + l.id} libelle=${'Avancement de ' + l.designation} unite="%" max=${2} valeur=${l.cumul} changer=${v => poser(l.id, v)} />
-          <p class="petit">Sur cette facture</p><p class="montant" style="text-align:right">${O.euros(r.net)}</p>
-          ${recul && html`<p class="faute petit" style="grid-column:1/-1;color:var(--rouge)">C\u2019est moins que la situation précédente : la facture déduit la différence.</p>`}
+          <p class="petit">Sur cette facture</p><p class="montant">${O.euros(r.net)}</p>
+          ${recul && html`<p class="note rouge">C\u2019est moins que la situation précédente : la facture déduit la différence.</p>`}
         </div>`;
       })}</div>
     </section>`;
   }
 
-  Object.assign(racine.DF.ecrans, { BlocLignes, BlocAvancement, detailLigne });
+  Object.assign(racine.DF.ecrans, { BlocLignes, BlocAvancement, detailLigne, parUnite });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

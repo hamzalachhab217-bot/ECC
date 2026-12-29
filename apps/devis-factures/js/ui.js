@@ -11,10 +11,23 @@
   /* ---------- textes ---------- */
 
   const vus = new WeakSet();
+  const NUMERO = /([A-Z0-9_]{1,8}-\d{4}-\d{3,})/;
+
+  /** Ponctuation française, et numéros de document qui ne se coupent pas en bout de ligne. */
+  function ecrire(texte) {
+    const t = O.souder(texte);
+    if (!NUMERO.test(t)) return t;
+    return t.split(NUMERO).map((m, i) => {
+      if (i % 2 === 0) return m;
+      const entier = assembler`<span class="num">${m}</span>`;
+      vus.add(entier);
+      return entier;
+    });
+  }
 
   /** Passe sur les textes d'un morceau de page, une seule fois chacun. */
   function soigner(x) {
-    if (typeof x === 'string') return O.souder(x);
+    if (typeof x === 'string') return ecrire(x);
     if (Array.isArray(x)) return x.map(soigner);
     if (x && x.props && !vus.has(x)) {
       vus.add(x);
@@ -62,22 +75,76 @@
     compta: 'M4 20h16M7 20v-7M12 20V6M17 20V10',
     sauvegarde: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2.2 2.2 4.3-4.2',
     aide: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.1.9-1.1 1.7M12 16.6v.2',
-    claude: 'M12 3v5M12 16v5M3 12h5M16 12h5M5.6 5.6l3.5 3.5M14.9 14.9l3.5 3.5M18.4 5.6l-3.5 3.5M9.1 14.9l-3.5 3.5',
     oeil: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
     avoir: 'M9 14l-5-5 5-5M4 9h10a5.5 5.5 0 0 1 0 11h-3',
     cloche: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4',
     situation: 'M4 6h16M4 12h10M4 18h5M4 6v0',
-    cadenas: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3'
+    cadenas: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+    papier: 'M14 3H6v18h12V7zM14 3v4h4M9 15l2 2 4-4.5',
+    attendre: 'M6 12v.01M12 12v.01M18 12v.01',
+    courriel: 'M3.5 6h17v12.5h-17zM3.5 7l8.5 6.5L20.5 7',
+    telephone: 'M7 3.5l3 4.5-2 2.5c1.2 2.4 3 4.2 5.5 5.5l2.5-2 4.5 3c0 2-1.5 3.5-3.5 3.5C9.5 20.5 3.5 14.5 3.5 7 3.5 5 5 3.5 7 3.5z'
   };
 
   const Icone = ({ nom }) => html`<svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d=${TRACES[nom]} /></svg>`;
 
+  /* ---------- pastilles rondes, montants, règle ---------- */
+
+  const TITRES = /^(m|mr|mme|mlle|me|dr|monsieur|madame|mademoiselle|sci|sarl|sas|sasu|eurl|ets|et|de|du|des|d|le|la|les|l|à|a|au|aux)$/i;
+
+  /** « Mme Claire Fontaine » donne CF, « Mairie de Bron » donne MB, un sigle court reste entier. */
+  function initiales(nom) {
+    const mots = String(nom || '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const utiles = mots.filter(m => !TITRES.test(m));
+    const vus = utiles.length ? utiles : mots;
+    if (!vus.length) return '';
+    if (vus.length === 1) return /^[\p{Lu}\p{N}]{2,3}$/u.test(vus[0]) ? vus[0] : vus[0][0].toUpperCase();
+    return (vus[0][0] + vus[vus.length - 1][0]).toUpperCase();
+  }
+
+  /** Une icône, un texte très court, ou les initiales d'un client. */
+  function Pion({ nom, icone, texte, ton }) {
+    const lettres = texte || (icone ? '' : initiales(nom));
+    return html`<span class=${'pion' + (ton ? ' ' + ton : '') + (lettres.length > 2 ? ' long' : '')} aria-hidden="true">${lettres || html`<${Icone} nom=${icone || 'clients'} />`}</span>`;
+  }
+
+  /** L'entreprise : son logo, sinon ses initiales sur sa propre couleur. */
+  function PionEntreprise({ entreprise: e, grand }) {
+    const genre = 'pion' + (grand ? ' grand' : '');
+    if (e.logo && e.logo.source) return html`<span class=${genre} aria-hidden="true"><img src=${e.logo.source} alt="" /></span>`;
+    const lettres = initiales(e.nomCommercial || e.nom);
+    const { texteSur } = racine.DF.miseEnPage;
+    const fond = /^#[0-9a-f]{6}$/i.test(e.couleur || '') ? e.couleur : '#111214';
+    return html`<span class=${genre + (lettres.length > 2 ? ' long' : '')} style=${'background:' + fond + ';color:' + texteSur(fond)} aria-hidden="true">${lettres || html`<${Icone} nom="entreprise" />`}</span>`;
+  }
+
+  /** Un montant en grand, les centimes en retrait ; --n donne la place qu'il prend, pour qu'il tienne toujours. */
+  function Somme({ centimes, rond, signe = '' }) {
+    const texte = signe + (rond ? O.eurosRonds(centimes) : O.euros(centimes));
+    const coupe = rond ? texte.length - 2 : texte.lastIndexOf(',');
+    const tete = texte.slice(0, coupe);
+    const queue = texte.slice(coupe);
+    const n = tete.replace(/\s/g, '').length + 0.45 * (tete.length - tete.replace(/\s/g, '').length) + 0.5 * queue.length;
+    return html`<span class="somme montant" style=${'--n:' + n.toFixed(2)}>${tete}<small>${queue}</small></span>`;
+  }
+
+  const borne = v => Math.min(100, Math.max(0, v));
+
+  /** La règle graduée : part de 0 à 100, limite quand un délai est dépassé. */
+  function Regle({ part, limite, nom }) {
+    const style = '--p:' + borne(part).toFixed(2) + '%';
+    return html`<span class="regle" role="img" aria-label=${nom} style=${style}>${limite === undefined ? html`<i></i>` : html`<i style=${'--p:' + borne(limite).toFixed(2) + '%'}></i><i class="trop" style=${'--l:' + borne(limite).toFixed(2) + '%'}></i>`}<b></b></span>`;
+  }
+
   /* ---------- champs ---------- */
 
-  function Champ({ id, nom, option, aide, faute, children }) {
+  /** Le nom est écrit dans la case, au-dessus de la réponse. */
+  function Champ({ id, nom, option, aide, faute, genre, children }) {
     return html`<div class="champ">
-      <label for=${id}>${nom}${option && html`<span class="option"> (${option === true ? 'facultatif' : option})</span>`}</label>
-      ${children}
+      <div class=${'boite' + (genre ? ' ' + genre : '') + (faute ? ' fautive' : '')}>
+        <label for=${id}>${nom}${option && html`<span class="option"> (${option === true ? 'facultatif' : option})</span>`}</label>
+        ${children}
+      </div>
       ${faute ? html`<p class="faute" id=${id + '-note'}>${faute}</p>` : aide && html`<p class="aide" id=${id + '-note'}>${aide}</p>`}
     </div>`;
   }
@@ -135,7 +202,7 @@
   /** options : liste de [valeur, texte]. */
   function Liste(p) {
     const { valeur, changer, options } = p;
-    return html`<${Champ} ...${cadre(p)}>
+    return html`<${Champ} ...${cadre(p)} genre="liste-choix">
       <select id=${p.id} value=${String(valeur)} onChange=${e => changer(options.find(o => String(o[0]) === e.target.value)[0])}>
         ${options.map(o => html`<option key=${o[0]} value=${String(o[0])} selected=${String(o[0]) === String(valeur)}>${o[1]}</option>`)}
       </select>
@@ -160,7 +227,12 @@
 
   const Statut = ({ s }) => html`<span class=${'statut ' + s.ton}>${s.texte}</span>`;
 
-  const Vide = ({ children, action }) => html`<div class="vide"><p>${children}</p>${action}</div>`;
+  const Vide = ({ children, action }) => html`<div class="vide">
+    <svg class="feuillets" viewBox="0 0 148 116" aria-hidden="true"><rect class="dos" x="58" y="10" width="68" height="92" rx="9" transform="rotate(9 92 56)" /><rect class="face" x="30" y="12" width="72" height="96" rx="9" /><path d="M44 34h26M44 50h44M44 62h44M44 74h30" /><path class="vif" d="M74 94h16" /></svg>
+    <p>${children}</p>${action}</div>`;
+
+  /** Action secondaire d'une fiche : une icône et son nom. */
+  const Tuile = ({ icone, id, clic, children }) => html`<button type="button" id=${id} class="tuile" onClick=${clic}><${Icone} nom=${icone} />${children}</button>`;
 
   /** Bloc repliable : garde son état tant que l'écran est ouvert. */
   function Pli({ id, nom, resume, ouvert, children }) {
@@ -175,8 +247,28 @@
 
   let numero = 0;
 
+  /** Tirer la fenêtre vers le bas pour la fermer ; relâchée trop tôt, elle remonte. */
+  function useTirer(ref, fermer) {
+    const depart = useRef(null);
+    const poser = y => { ref.current.style.translate = y ? '0 ' + y + 'px' : ''; };
+    return {
+      onPointerDown: e => { if (e.pointerType !== 'mouse' && !e.target.closest('button')) depart.current = { y: e.clientY, quand: e.timeStamp }; },
+      onPointerMove: e => { if (depart.current) poser(Math.max(0, e.clientY - depart.current.y)); },
+      onPointerUp: e => {
+        const d = depart.current;
+        if (!d) return;
+        depart.current = null;
+        const y = e.clientY - d.y;
+        if (y > 110 || (y > 30 && y / (e.timeStamp - d.quand) > 0.6)) fermer(); else poser(0);
+      },
+      onPointerCancel: () => { depart.current = null; poser(0); }
+    };
+  }
+
+  /** leger : un simple menu, rien à perdre ; il se ferme en touchant à côté ou en le tirant. */
   function Fenetre({ titre, fermer, pied, genre, leger, children }) {
     const ref = useRef(null);
+    const tirer = useTirer(ref, fermer);
     const id = useMemo(() => 'fenetre-' + (++numero), []);
     useEffect(() => {
       const d = ref.current;
@@ -188,10 +280,10 @@
         if (avant && avant.isConnected && avant.focus) avant.focus({ preventScroll: true });
       };
     }, []);
-    return html`<dialog ref=${ref} class=${genre || ''} aria-labelledby=${id}
+    return html`<dialog ref=${ref} class=${(genre || '') + (leger ? ' leger' : '')} aria-labelledby=${id}
       onCancel=${e => { if (e.target === ref.current) { e.preventDefault(); fermer(); } }}
       onMouseDown=${e => { if (leger && e.target === ref.current) fermer(); }}>
-      <header><h2 id=${id} tabindex="-1">${titre}</h2><button class="rond" type="button" aria-label="Fermer" onClick=${fermer}><${Icone} nom="fermer" /></button></header>
+      <header ...${leger ? tirer : {}}><h2 id=${id} tabindex="-1">${titre}</h2><button class="rond" type="button" aria-label="Fermer" onClick=${fermer}><${Icone} nom="fermer" /></button></header>
       <div class="contenu">${children}</div>
       ${pied && html`<footer>${pied}</footer>`}
     </dialog>`;
@@ -204,7 +296,7 @@
 
   function retirer(id) { dessus.annonces = dessus.annonces.filter(a => a.id !== id); dessus.maj(); }
 
-  /** Petit message en bas de l'écran. options : { action, bouton, duree }. */
+  /** Petit message en haut de l'écran, loin des boutons ; on le touche pour l'enlever. options : { action, bouton, duree }. */
   function annoncer(texte, options) {
     const a = { id: ++rang, texte, ...options };
     // un message en chasse un autre, sauf s'il propose encore d'annuler
@@ -235,9 +327,9 @@
     return html`
       ${q && html`<${Fenetre} titre=${q.titre} fermer=${() => q.repondre(false)} leger pied=${html`
         <button class="b" type="button" onClick=${() => q.repondre(false)}>${q.non || 'Annuler'}</button>
-        <button class=${'b principal'} type="button" id="confirmer-oui" onClick=${() => q.repondre(true)}>${q.oui}</button>`}><p>${q.texte}</p><//>`}
+        <button class="b principal" type="button" id="confirmer-oui" onClick=${() => q.repondre(true)}>${q.oui}</button>`}><p>${q.texte}</p><//>`}
       <div id="annonces" popover="manual" ref=${ref} role="status">
-        ${dessus.annonces.map(a => html`<div class="annonce" key=${a.id}><span>${a.texte}</span>${a.action && html`<button type="button" onClick=${() => { retirer(a.id); a.action(); }}>${a.bouton || 'Annuler'}</button>`}</div>`)}
+        ${dessus.annonces.map(a => html`<div class="annonce" key=${a.id} onClick=${() => retirer(a.id)}><span>${a.texte}</span>${a.action && html`<button type="button" onClick=${() => a.action()}>${a.bouton || 'Annuler'}</button>`}</div>`)}
       </div>`;
   }
 
@@ -251,7 +343,7 @@
   }
 
   /** Bouton qui se bloque pendant que son action tourne. */
-  function Bouton({ action, genre = '', icone, id, disabled, children, patience }) {
+  function Bouton({ action, genre = '', icone, id, disabled, children, patience, tuile }) {
     const [occupe, setOccupe] = useState(false);
     const vivant = useRef(true);
     useEffect(() => () => { vivant.current = false; }, []);
@@ -261,7 +353,7 @@
       await tenter(action);
       if (vivant.current) setOccupe(false);
     };
-    return html`<button type="button" id=${id} class=${'b ' + genre} disabled=${disabled || occupe} aria-busy=${occupe ? 'true' : undefined} onClick=${clic}>${icone && html`<${Icone} nom=${icone} />`}${occupe && patience ? patience : children}</button>`;
+    return html`<button type="button" id=${id} class=${(tuile ? 'tuile ' : 'b ') + genre} disabled=${disabled || occupe} aria-busy=${occupe ? 'true' : undefined} onClick=${clic}>${icone && html`<${Icone} nom=${icone} />`}${occupe && patience ? patience : children}</button>`;
   }
 
   /* ---------- aperçu d'un document ---------- */
@@ -479,7 +571,7 @@
   }
 
   racine.DF.ui = {
-    Icone, Champ, Texte, Zone, Nombre, DateChamp, Liste, Choix, Bascule, Statut, Vide, Pli, Fenetre, Dessus, Bouton, Feuilles, FeuillesSouples,
+    Icone, Pion, PionEntreprise, Somme, Regle, Champ, Texte, Zone, Nombre, DateChamp, Liste, Choix, Bascule, Statut, Vide, Tuile, Pli, Fenetre, Dessus, Bouton, Feuilles, FeuillesSouples,
     annoncer, confirmer, tenter, chargerScript, capacite, useCapacite, enregistrerFichier, copierTexte, preparerPdf, fabriquerPdf, nomPdf,
     enImages, lireLogo, demanderClaude
   };

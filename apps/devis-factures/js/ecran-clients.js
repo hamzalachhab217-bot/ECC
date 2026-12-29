@@ -6,7 +6,7 @@
 
   const { html, useState, useMemo } = racine.htmPreact;
   const { outils: O, documents: D, calcul: C, ui, actions: A } = racine.DF;
-  const { Icone, Texte, Zone, Choix, Fenetre, Bouton, Statut, Vide, annoncer, confirmer } = ui;
+  const { Icone, Pion, Tuile, Texte, Zone, Choix, Fenetre, Bouton, Statut, Vide, annoncer, confirmer } = ui;
 
   const TYPES = [['particulier', 'Particulier'], ['pro', 'Entreprise'], ['public', 'Public']];
 
@@ -66,11 +66,11 @@
     return html`<div class="page-in etroit">
       <div class="outils-liste">
         <div class="recherche"><${Icone} nom="chercher" /><input id="clients-recherche" type="search" aria-label="Chercher un client" placeholder="Chercher un client" value=${q} onInput=${e => setQ(e.target.value)} /></div>
-        <button class="b principal" type="button" id="client-nouveau" onClick=${() => setOuvre(true)}><${Icone} nom="ajouter" />Client</button>
+        <button class="b vif flottant" type="button" id="client-nouveau" onClick=${() => setOuvre(true)}><${Icone} nom="ajouter" />Client</button>
       </div>
-      ${vus.length ? html`<ul class="liste" style="margin-top:18px">${vus.map(c => {
+      ${vus.length ? html`<ul class="liste apres">${vus.map(c => {
         const t = totaux.get(c.id);
-        return html`<li key=${c.id}><a class="rang" href=${'#client-' + c.id}>
+        return html`<li key=${c.id}><a class="rang orne" href=${'#client-' + c.id}><${Pion} nom=${c.nom} />
           <strong>${c.nom}</strong><span class="montant">${t.reste ? O.euros(t.reste) : ''}</span>
           <span class="sous">${[c.ville, t.nb ? O.pluriel(t.nb, 'document') : 'aucun document'].filter(Boolean).join(', ')}</span>${t.reste ? html`<span class="sous droite">à encaisser</span>` : ''}
         </a></li>`;
@@ -90,20 +90,24 @@
   function RangDocument({ doc, donnees, sansClient, parType }) {
     const devis = doc.type === 'devis';
     const s = devis ? D.statutDevis(doc, D.suiviDevis(doc, donnees.factures)) : D.statutFacture(doc, donnees.factures);
+    const icone = devis ? 'devis' : doc.type === 'avoir' ? 'avoir' : 'facture';
     const total = (doc.totaux || C.resume(doc)).ttc;
     const genre = devis || doc.type === 'facture' ? '' : D.TYPES[doc.type].replace('Facture d\u2019', '').replace('Facture de ', '');
-    const quoi = [doc.numero || (genre ? '' : D.TYPES[doc.type]), genre && genre[0].toUpperCase() + genre.slice(1), O.dateCourte(doc.date)].filter(Boolean).join(', ');
+    const nature = genre && genre[0].toUpperCase() + genre.slice(1);
     if (parType) {
-      return html`<li><a class="rang" href=${'#' + A.routeDe(doc)}>
+      return html`<li><a class="rang orne" href=${'#' + A.routeDe(doc)}><${Pion} icone=${icone} />
         <strong>${doc.type === 'situation' ? 'Situation n° ' + doc.situation : doc.type === 'devis' ? doc.objet || 'Avenant' : D.TYPES[doc.type]}</strong>
         <span class="montant">${doc.type === 'avoir' ? '\u2212' : ''}${O.euros(total)}</span>
         <span class="sous">${[doc.numero || 'brouillon', O.dateCourte(doc.date)].join(', ')}</span><span class="droite"><${Statut} s=${s} /></span>
       </a></li>`;
     }
-    return html`<li><a class="rang" href=${'#' + A.routeDe(doc)}>
+    // dans une liste rangée par mois, le jour suffit ; chez un client, la nature du document
+    const pion = sansClient ? html`<${Pion} icone=${icone} />` : html`<${Pion} texte=${O.dateValide(doc.date) ? String(+doc.date.slice(8)) : ''} icone=${icone} />`;
+    const quoi = [doc.numero, nature, sansClient ? O.dateCourte(doc.date) : doc.objet].filter(Boolean).join(', ');
+    return html`<li><a class="rang orne" href=${'#' + A.routeDe(doc)}>${pion}
       <strong>${sansClient ? doc.objet || D.TYPES[doc.type] : (doc.client && doc.client.nom) || 'Client à choisir'}</strong>
       <span class="montant">${doc.type === 'avoir' ? '\u2212' : ''}${O.euros(total)}</span>
-      <span class="sous">${sansClient || !doc.objet ? quoi : quoi + ', ' + doc.objet}</span>
+      <span class="sous">${quoi || D.TYPES[doc.type]}</span>
       <span class="droite"><${Statut} s=${s} /></span>
     </a></li>`;
   }
@@ -129,18 +133,23 @@
     ].filter(l => l[1]);
     return html`<div class="page-in etroit"><div class="fiche">
       <div class="fiche-tete">
-        <h2>${client.nom}</h2>
-        <p class="petit">${t.facture ? O.euros(t.facture) + ' facturés' : 'Rien de facturé pour l\u2019instant'}${t.reste ? ', dont ' + O.euros(t.reste) + ' à encaisser' : ''}</p>
-      </div>
-      <div class="boutons egaux">
-        <button class="b principal" type="button" onClick=${() => A.ouvrirNouveau(D.nouveauDevis(entreprise, { client }))}>Nouveau devis</button>
-        <button class="b" type="button" onClick=${() => A.ouvrirNouveau(D.nouvelleFacture(entreprise, { client }))}>Nouvelle facture</button>
+        <div class="haut grande"><${Pion} nom=${client.nom} /><h2>${client.nom}</h2>
+          <p class="petit">${t.facture ? O.euros(t.facture) + ' facturés' : 'Rien de facturé pour l\u2019instant'}${t.reste ? ', dont ' + O.euros(t.reste) + ' à encaisser' : ''}</p></div>
+        <div class="boutons egaux">
+          <button class="b principal" type="button" onClick=${() => A.ouvrirNouveau(D.nouveauDevis(entreprise, { client }))}><${Icone} nom="ajouter" />Devis</button>
+          <button class="b" type="button" onClick=${() => A.ouvrirNouveau(D.nouvelleFacture(entreprise, { client }))}><${Icone} nom="ajouter" />Facture</button>
+        </div>
+        <div class="actions">
+          ${tel && html`<a class="tuile" href=${'tel:+' + tel}><${Icone} nom="telephone" />Appeler</a>`}
+          ${O.emailValide(client.email) && html`<a class="tuile" href=${'mailto:' + client.email}><${Icone} nom="courriel" />Écrire</a>`}
+          <${Tuile} icone="crayon" id="client-modifier" clic=${() => setOuvre(true)}>Modifier<//>
+        </div>
       </div>
       ${infos.length > 0 && html`<dl class="infos">${infos.map(([k, v]) => html`<div key=${k}><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>`}
-      <div class="boutons"><button class="b petit-b" type="button" id="client-modifier" onClick=${() => setOuvre(true)}><${Icone} nom="crayon" />Modifier</button><button class="b petit-b danger" type="button" onClick=${supprimer}><${Icone} nom="poubelle" />Supprimer</button></div>
-      <section><h2 style="margin-bottom:10px">Devis et factures</h2>
-        ${documents.length ? html`<ul class="liste">${documents.map(d => html`<${RangDocument} key=${d.id} doc=${d} donnees=${donnees} sansClient />`)}</ul>` : html`<p class="petit">Aucun document pour ce client.</p>`}
+      <section><h2>Devis et factures</h2>
+        ${documents.length ? html`<ul class="liste">${documents.map(d => html`<${RangDocument} key=${d.id} doc=${d} donnees=${donnees} sansClient />`)}</ul>` : html`<p class="carte">Aucun document pour ce client.</p>`}
       </section>
+      <div><button type="button" class="b nu danger" id="client-supprimer" onClick=${supprimer}><${Icone} nom="poubelle" />Supprimer ce client</button></div>
       ${ouvre && html`<${FormulaireClient} client=${client} fermer=${() => setOuvre(false)} fait=${() => { setOuvre(false); annoncer('Client enregistré.'); }} />`}
     </div></div>`;
   }

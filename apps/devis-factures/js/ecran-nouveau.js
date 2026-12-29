@@ -58,7 +58,7 @@
 
     if (etape === 'lecture' || etape === 'preparation') {
       return html`<${Fenetre} titre=${etape === 'lecture' ? 'Lecture en cours' : 'Préparation'} fermer=${() => { if (arret.current) arret.current.abort(); fermer(); }} pied=${etape === 'lecture' && html`<button type="button" class="b" onClick=${() => arret.current.abort()}>Arrêter</button>`}>
-        <div class="attente" style="min-height:220px" role="status"><div class="roue"></div><p>${etape === 'lecture' ? 'Claude lit et met au propre. Compte environ une minute.' : 'Je prépare les images.'}</p></div>
+        <div class="attente courte" role="status"><div class="roue"></div><p>${etape === 'lecture' ? 'Claude lit et met au propre. Compte environ une minute.' : 'Je prépare les images.'}</p></div>
       <//>`;
     }
 
@@ -73,7 +73,7 @@
       const { remise } = lu;
       const aussi = creation ? [lu.acompte !== null && 'acompte de ' + O.nombre(lu.acompte) + ' %', remise && 'remise de ' + (remise.type === 'pct' ? O.nombre(remise.valeur) + ' %' : O.euros(remise.valeur * 100)), lu.debut && 'début : ' + lu.debut, lu.duree && 'durée : ' + lu.duree].filter(Boolean) : [];
       return html`<${Fenetre} titre="Vérifie avant d\u2019ajouter" genre="large" fermer=${fermer} pied=${html`<button type="button" class="b" onClick=${() => setEtape('saisie')}>Relire autrement</button><button type="button" class="b principal" id="lecture-ajouter" disabled=${!lignes.length} onClick=${() => fait(lu, lignes)}>${creation ? 'Créer le devis' : 'Ajouter ' + O.pluriel(lignes.length, 'ligne')}</button>`}>
-        ${lu.aVerifier.length > 0 && html`<div class="note jaune"><strong>À vérifier</strong><ul style="list-style:disc;padding-left:20px">${lu.aVerifier.map((t, i) => html`<li key=${i}>${t}</li>`)}</ul></div>`}
+        ${lu.aVerifier.length > 0 && html`<div class="note jaune"><strong>À vérifier</strong><ul class="points">${lu.aVerifier.map((t, i) => html`<li key=${i}>${t}</li>`)}</ul></div>`}
         ${creation && lu.client.nom && html`<p><strong>${lu.client.nom}</strong>${adresse && html`<br /><span class="petit">${adresse}</span>`}</p>`}
         ${lu.objet && html`<p>${lu.objet}</p>`}
         ${aussi.length > 0 && html`<p class="petit">Lu aussi : ${aussi.join(', ')}.</p>`}
@@ -93,10 +93,10 @@
       <//>`;
     }
 
-    return html`<${Fenetre} titre=${creation ? 'Photo ou description' : 'Ajouter des lignes'} fermer=${fermer} pied=${html`<button type="button" class="b principal" id="lecture-lancer" disabled=${!images.length && texte.trim().length < 4} onClick=${lire}><${Icone} nom="claude" />Mettre au propre</button>`}>
+    return html`<${Fenetre} titre=${creation ? 'Photo ou description' : 'Ajouter des lignes'} fermer=${fermer} pied=${html`<button type="button" class="b principal" id="lecture-lancer" disabled=${!images.length && texte.trim().length < 4} onClick=${lire}><${Icone} nom="papier" />Mettre au propre</button>`}>
       ${avecImages && html`<p>Un devis écrit à la main, des notes de chantier, un tableau en photo : Claude lit, tu vérifies.</p>
         ${images.length > 0 && html`<div class="vignettes">${images.map((i, n) => html`<div key=${i.adresse}><img src=${i.adresse} alt=${'Image ' + (n + 1)} /><button type="button" class="rond" aria-label=${'Retirer l\u2019image ' + (n + 1)} onClick=${() => { URL.revokeObjectURL(i.adresse); setImages(l => l.filter(x => x !== i)); }}><${Icone} nom="fermer" /></button></div>`)}</div>`}
-        ${images.length < 8 && html`<label class="b fichier"><${Icone} nom="photo" />${images.length ? 'Ajouter une page' : 'Prendre ou choisir une photo'}<input id="lecture-fichiers" type="file" accept="image/*,application/pdf" multiple onChange=${ajouter} /></label>`}`}
+        ${images.length < 8 && html`<label class=${'b fichier' + (images.length ? '' : ' depot')}><${Icone} nom="photo" />${images.length ? 'Ajouter une page' : 'Prendre ou choisir une photo'}<input id="lecture-fichiers" type="file" accept="image/*,application/pdf" multiple onChange=${ajouter} /></label>`}`}
       <${Zone} id="lecture-texte" nom=${avecImages ? 'Précisions' : 'Décris les travaux'} option=${avecImages ? true : ''} valeur=${texte} changer=${setTexte} indice="Peinture salon 40 m², deux couches, 18 € le m². Dépose de l\u2019ancien papier peint…" aide="Tu peux dicter avec le micro de ton clavier." />
       ${erreur && html`<p class="note rouge" role="alert">${erreur}</p>`}
       <p class="petit">Aucun prix n\u2019est inventé : ce qui n\u2019est pas écrit reste vide. Les images sont envoyées à Claude pour la lecture, l\u2019application ne les garde pas.</p>
@@ -154,7 +154,7 @@
     if (etape === 'modele') return html`<${ChoisirModele} entreprise=${entreprise} donnees=${donnees} choisir=${partir} fermer=${fermer} retour=${retour} />`;
     if (etape === 'copie') return html`<${ChoisirDocument} titre="Copier un devis" documents=${[...donnees.devis].sort((a, b) => (a.date < b.date ? 1 : -1))} donnees=${donnees} fermer=${fermer} retour=${retour} vide="Aucun devis ne correspond." choisir=${d => partir({ ...D.dupliquerDevis(d, entreprise), clientId: '', client: null, chantier: null })} />`;
     return html`<${Fenetre} titre="Nouveau devis" leger fermer=${fermer}><div class="choix">
-      ${claude && html`<button type="button" id="depart-photo" onClick=${() => setEtape('lire')}><${Icone} nom="photo" /><strong>Photo ou description</strong><small>Un devis à la main ou quelques phrases, mis au propre par Claude</small></button>`}
+      ${claude && html`<button type="button" class="vedette" id="depart-photo" onClick=${() => setEtape('lire')}><${Icone} nom="photo" /><strong>Photo ou description</strong><small>Un devis à la main ou quelques phrases, mis au propre par Claude</small></button>`}
       <button type="button" id="depart-modele" onClick=${() => setEtape('modele')}><${Icone} nom="modele" /><strong>Partir d\u2019un modèle</strong><small>Étanchéité, salle de bain, peinture, dépannage…</small></button>
       ${donnees.devis.length > 0 && html`<button type="button" id="depart-copie" onClick=${() => setEtape('copie')}><${Icone} nom="copier" /><strong>Copier un ancien devis</strong><small>Mêmes lignes et mêmes prix, nouveau client</small></button>`}
       <button type="button" id="depart-vide" onClick=${() => partir(D.nouveauDevis(entreprise))}><${Icone} nom="page" /><strong>Page blanche</strong><small>Tu écris tout toi-même</small></button>

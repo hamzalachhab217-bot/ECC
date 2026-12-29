@@ -6,11 +6,15 @@
 
   const { html, render, useState, useEffect, useLayoutEffect, useReducer, useRef, useErrorBoundary } = racine.htmPreact;
   const { documents: D, ui, actions: A, ecrans: E } = racine.DF;
-  const { Icone, Fenetre, Dessus, Vide, confirmer, tenter, annoncer } = ui;
+  const { Icone, PionEntreprise, Fenetre, Dessus, Vide, confirmer, tenter, annoncer } = ui;
   const M = A.magasin;
 
   const ONGLETS = [['accueil', 'accueil', 'Accueil'], ['devis', 'devis', 'Devis'], ['factures', 'facture', 'Factures'], ['clients', 'clients', 'Clients'], ['plus', 'plus', 'Plus']];
   const SOUS_PLUS = { entreprise: 'Ton entreprise', entreprises: 'Entreprises', 'nouvelle-entreprise': 'Nouvelle entreprise', catalogue: 'Catalogue de prix', modeles: 'Modèles de devis', compta: 'Comptabilité', sauvegarde: 'Sauvegarde', aide: 'Aide' };
+  // sur ordinateur, la colonne de gauche mène directement à ces écrans
+  const DIRECTS = [['catalogue', 'catalogue', 'Catalogue'], ['modeles', 'modele', 'Modèles'], ['compta', 'compta', 'Comptabilité'], ['entreprise', 'entreprise', 'Ton entreprise'], ['sauvegarde', 'sauvegarde', 'Sauvegarde'], ['aide', 'aide', 'Aide']];
+  // rien d'inventé sur ces écrans, même quand l'exemple est ouvert
+  const GENERAUX = new Set(['nouvelle-entreprise', 'entreprises', 'sauvegarde', 'aide']);
   const COURTS = { devis: 'Devis', facture: 'Facture', acompte: 'Acompte', situation: 'Situation', solde: 'Solde', avoir: 'Avoir' };
 
   function lireRoute() {
@@ -67,10 +71,12 @@
     }
   }
 
+  const nomDe = e => e.nomCommercial || e.nom || 'Sans nom';
+
   function ChangerEntreprise({ entreprise, liste, fermer }) {
     const choisir = e => { fermer(); A.choisirEntreprise(e.id); };
     return html`<${Fenetre} titre="Quelle entreprise ?" leger fermer=${fermer}><div class="choix">
-      ${liste.map(e => html`<button type="button" key=${e.id} aria-current=${e.id === entreprise.id ? 'true' : undefined} onClick=${() => choisir(e)}><${Icone} nom=${e.id === entreprise.id ? 'ok' : 'entreprise'} /><strong>${e.nomCommercial || e.nom || 'Sans nom'}</strong>${e.exemple && html`<small>Exemple inventé</small>`}</button>`)}
+      ${liste.map(e => html`<button type="button" key=${e.id} aria-current=${e.id === entreprise.id ? 'true' : undefined} onClick=${() => choisir(e)}><${PionEntreprise} entreprise=${e} /><strong>${nomDe(e)}</strong>${e.exemple && html`<small>Exemple inventé</small>`}${e.id === entreprise.id && html`<span class="ici"><${Icone} nom="ok" /></span>`}</button>`)}
       <a href="#nouvelle-entreprise" onClick=${fermer}><${Icone} nom="ajouter" /><strong>Ajouter une entreprise</strong></a>
     </div><//>`;
   }
@@ -89,9 +95,21 @@
 
   /* ---------- cadre ---------- */
 
-  function titreDe(route, doc, donnees) {
+  const Societe = ({ entreprise, id, ouvrir }) => html`<button type="button" class="societe" id=${id} aria-haspopup="dialog" aria-label=${'Entreprise : ' + nomDe(entreprise) + '. Changer'} onClick=${ouvrir}><${PionEntreprise} entreprise=${entreprise} /><span>${nomDe(entreprise)}</span><${Icone} nom="bas" /></button>`;
+
+  /** Le menu : une pastille en bas du téléphone, une colonne à gauche sur ordinateur. */
+  function Menu({ route, entreprise, changer, enHaut }) {
+    const lien = ([cle, icone, nom], actif) => html`<a key=${cle} class=${cle === 'plus' ? cle : undefined} href=${'#' + cle} aria-current=${actif ? 'page' : undefined} onClick=${() => { if (route.cle === cle) enHaut(); }}><${Icone} nom=${icone} />${nom}</a>`;
+    return html`<nav class="menu" aria-label="Menu" style=${'--i:' + ONGLETS.findIndex(o => o[0] === route.onglet)}>
+      <${Societe} entreprise=${entreprise} ouvrir=${changer} />
+      ${ONGLETS.map(o => lien(o, route.onglet === o[0]))}
+      <div class="directs">${DIRECTS.map(o => lien(o, route.nom === o[0]))}</div>
+    </nav>`;
+  }
+
+  function titreDe(route, doc) {
     if (SOUS_PLUS[route.nom]) return SOUS_PLUS[route.nom];
-    if (route.nom === 'client') { const c = donnees.clients.find(x => x.id === route.id); return c ? c.nom : 'Client'; }
+    if (route.nom === 'client') return 'Client';
     if (route.id) {
       if (!doc) return 'Document';
       return doc.numero ? COURTS[doc.type] + ' ' + doc.numero : doc.type === 'devis' ? (doc.avenantDe ? 'Nouvel avenant' : 'Nouveau devis') : D.TYPES[doc.type];
@@ -158,18 +176,18 @@
     return html`<div class=${'cadre' + (saisie ? ' saisit' : '')}>
       <claude-header><div class="entete">
         ${accueil
-          ? html`<h1 class="masque">Accueil</h1><button type="button" class="societe" id="changer-entreprise" aria-haspopup="dialog" aria-label=${'Entreprise : ' + (entreprise.nomCommercial || entreprise.nom) + '. Changer'} onClick=${() => setChoix(true)}><span>${entreprise.nomCommercial || entreprise.nom || 'Ton entreprise'}</span><${Icone} nom="bas" /></button>`
-          : html`${(route.id || SOUS_PLUS[route.nom]) && html`<button type="button" class="retour" id="retour" aria-label="Retour" onClick=${() => revenir(route)}><${Icone} nom="retour" /></button>`}<h1>${titreDe(route, doc, donnees)}</h1>`}
-        ${saisie && html`<span class="fin" role="status">${M.occupe ? 'J\u2019enregistre…' : M.echecs.size ? '' : 'Enregistré'}</span>`}
+          ? html`<h1 class="masque titre-large">Accueil</h1><${Societe} id="changer-entreprise" entreprise=${entreprise} ouvrir=${() => setChoix(true)} />`
+          : html`${(route.id || SOUS_PLUS[route.nom]) && html`<button type="button" class=${'retour' + (route.id ? '' : ' sous')} id="retour" aria-label="Retour" onClick=${() => revenir(route)}><${Icone} nom="retour" /></button>`}<h1>${titreDe(route, doc)}</h1>`}
+        ${saisie && html`<span class=${'fin' + (M.occupe ? ' occupe' : '')} role="status">${(M.occupe || !M.echecs.size) && html`<${Icone} nom=${M.occupe ? 'attendre' : 'ok'} /><span>${M.occupe ? 'J\u2019enregistre…' : 'Enregistré'}</span>`}</span>`}
       </div></claude-header>
       <main ref=${corps} tabindex="-1">
         ${M.echecs.size > 0 && html`<div class="exemple souci" role="alert"><span>Des changements ne sont pas enregistrés.</span><button type="button" class="lien" onClick=${() => M.recommencer()}>Réessayer</button></div>`}
         ${M.sansAttendre && M.copieGardee && html`<div class="exemple" role="status"><span>Connexion lente : des documents récents peuvent manquer.</span></div>`}
-        ${entreprise.exemple && html`<div class="exemple"><span>Exemple : tout ici est inventé</span><button type="button" class="lien" id="exemple-effacer" onClick=${effacer}>Effacer l\u2019exemple</button></div>`}
+        ${entreprise.exemple && !GENERAUX.has(route.nom) && html`<div class="exemple"><span>Tout ici est inventé</span><button type="button" class="lien" id="exemple-effacer" onClick=${effacer}>Effacer l\u2019exemple</button></div>`}
         ${accueil && !entreprise.exemple && M.support && M.support.nom === 'navigateur' && html`<div class="exemple"><span>Données gardées dans ce navigateur</span><a class="lien" href="#sauvegarde">Sauvegarder</a></div>`}
         <${Ecran} key=${entreprise.id + '/' + route.cle} route=${route} doc=${doc} entreprise=${entreprise} entreprises=${liste} donnees=${donnees} nouveau=${setNouveau} />
       </main>
-      <nav class="bas" aria-label="Menu">${ONGLETS.map(([cle, icone, nom]) => html`<a key=${cle} href=${'#' + cle} aria-current=${route.onglet === cle ? 'page' : undefined} onClick=${() => { if (route.cle === cle && corps.current) corps.current.scrollTo({ top: 0 }); }}><${Icone} nom=${icone} />${nom}</a>`)}</nav>
+      <${Menu} route=${route} entreprise=${entreprise} changer=${() => setChoix(true)} enHaut=${() => { if (corps.current) corps.current.scrollTo({ top: 0 }); }} />
     </div>
     ${nouveau === 'devis' && html`<${E.NouveauDevis} entreprise=${entreprise} donnees=${donnees} fermer=${() => setNouveau('')} />`}
     ${nouveau === 'facture' && html`<${E.NouvelleFacture} entreprise=${entreprise} donnees=${donnees} fermer=${() => setNouveau('')} />`}

@@ -6,7 +6,7 @@
 
   const { html, useState } = racine.htmPreact;
   const { outils: O, documents: D, mentions: L, numerotation: N, ui, actions: A, ecrans: E } = racine.DF;
-  const { Icone, Texte, Zone, Nombre, Liste, Choix, Bascule, Pli, annoncer, confirmer, tenter, lireLogo } = ui;
+  const { Icone, PionEntreprise, Texte, Zone, Nombre, Liste, Choix, Bascule, Pli, annoncer, confirmer, tenter, lireLogo } = ui;
 
   const COULEURS = [['#ff6a13', 'Orange'], ['#c8321f', 'Rouge'], ['#1f5fbf', 'Bleu'], ['#0b7285', 'Bleu canard'], ['#1d7a4a', 'Vert'], ['#6d3fb0', 'Violet'], ['#8a5a14', 'Ocre'], ['#33302c', 'Noir']];
 
@@ -25,9 +25,11 @@
         ${COULEURS.map(([c, nom]) => html`<label key=${c} for=${'couleur-' + c.slice(1)} style=${'background:' + c}><input id=${'couleur-' + c.slice(1)} type="radio" name="couleur" checked=${e.couleur === c} onChange=${() => poser({ couleur: c })} /><span class="masque">${nom}</span></label>`)}
         ${libre && html`<label for="couleur-libre" style=${'background:' + e.couleur}><input id="couleur-libre" type="radio" name="couleur" checked /><span class="masque">Couleur choisie</span></label>`}
       </div></fieldset>
-      <div class="lit"><${E.ApercuEntete} entreprise=${e} /></div>
+      <div class="lit"><div class="papier"><${E.ApercuEntete} entreprise=${e} /></div></div>
     </section>`;
   }
+
+  const HAUT = 288;
 
   /** Haut d'un devis inventé, pour voir l'effet du logo et de la couleur. */
   function ApercuEntete({ entreprise }) {
@@ -36,8 +38,9 @@
       objet: 'Travaux', lignes: [D.nouvelleLigne({ designation: 'Une ligne de travaux', quantite: 10, unite: 'm²', prix: 45, tva: entreprise.regimeTva === 'franchise' ? 0 : 10 })]
     }));
     const { pages } = racine.DF.miseEnPage.composer({ ...doc, modeTva: D.modeTvaPour(entreprise) }, entreprise);
-    const dessiner = svg => { if (svg) racine.DF.renduSvg.dessiner(svg, pages[0]); };
-    return html`<div class="feuilles-a4"><svg class="a4" ref=${dessiner} role="img" aria-label="Aperçu du haut d\u2019un devis" viewBox=${'0 0 ' + pages[0].l + ' 330'}></svg></div>`;
+    const cadrage = '0 0 ' + pages[0].l + ' ' + HAUT;
+    const dessiner = svg => { if (svg) { racine.DF.renduSvg.dessiner(svg, pages[0]); svg.setAttribute('viewBox', cadrage); } };
+    return html`<svg ref=${dessiner} role="img" aria-label="Aperçu du haut d\u2019un devis" viewBox=${cadrage}></svg>`;
   }
 
   function BlocNumeros({ e, poser }) {
@@ -91,7 +94,7 @@
     };
 
     return html`<div class="page-in etroit">
-      <p class="petit" style="margin-bottom:18px">Tout s\u2019enregistre au fur et à mesure. Les factures déjà émises gardent les anciennes informations.</p>
+      <p class="petit chapeau">Tout s\u2019enregistre au fur et à mesure. Les factures déjà émises gardent les anciennes informations.</p>
 
       <section class="bloc"><h2>Identité</h2>
         <${Liste} id="e-forme" nom="Statut" valeur=${e.forme} changer=${x => poser({ forme: x })} options=${Object.entries(L.FORMES).map(([k, f]) => [k, f.nom || 'Autre'])} />
@@ -103,10 +106,8 @@
           <${Texte} id="e-ville" nom="Ville" valeur=${e.ville} changer=${ville => poser({ ville })} autocomplete="off" />
         </div>
         <${Texte} id="e-siret" nom="SIRET" valeur=${e.siret} changer=${siret => poser({ siret })} inputmode="numeric" faute=${siretFaux && 'Ce numéro ne semble pas valable : 14 chiffres.'} aide=${!e.siret && 'Pas encore reçu : les documents portent « SIRET en cours d\u2019attribution ».'} autocomplete="off" />
-        <div class="deux">
-          <${Texte} id="e-tel" nom="Téléphone" type="tel" valeur=${e.telephone} changer=${telephone => poser({ telephone })} autocomplete="off" />
-          <${Texte} id="e-ape" nom="Code APE" option valeur=${e.codeApe} changer=${codeApe => poser({ codeApe })} indice="4339Z" autocomplete="off" />
-        </div>
+        <${Texte} id="e-ape" nom="Code APE" option valeur=${e.codeApe} changer=${codeApe => poser({ codeApe })} indice="4339Z" autocomplete="off" />
+        <${Texte} id="e-tel" nom="Téléphone" type="tel" valeur=${e.telephone} changer=${telephone => poser({ telephone })} autocomplete="off" />
         <${Texte} id="e-email" nom="Courriel" type="email" valeur=${e.email} changer=${email => poser({ email })} faute=${e.email && !O.emailValide(e.email) && 'Cette adresse semble incomplète.'} autocomplete="off" autocapitalize="none" />
         <${Texte} id="e-site" nom="Site internet" option valeur=${e.site} changer=${site => poser({ site })} autocomplete="off" autocapitalize="none" />
         ${forme.capital && html`<${Texte} id="e-capital" nom="Capital social" valeur=${e.capital} changer=${capital => poser({ capital })} indice="1 000" aide="Obligatoire sur les documents d\u2019une société." autocomplete="off" />`}
@@ -152,7 +153,7 @@
         </div>
         <${Zone} id="e-exclusions" nom="Toujours « non compris »" option valeur=${c.exclusions} changer=${exclusions => sous('conditions', { exclusions })} indice="Évacuation des meubles, réfection des peintures après travaux…" />
         <${Zone} id="e-mentions" nom="Phrase en bas des factures" option valeur=${e.mentionsFacture} changer=${mentionsFacture => poser({ mentionsFacture })} />
-        <div>
+        <div class="plis">
         ${e.travaux !== false && html`
           <${Pli} id="pli-assurance" nom="Assurance décennale ou professionnelle" resume=${a.assureur ? [a.assureur, a.contrat].filter(Boolean).join(', ') : 'À remplir : obligatoire pour un artisan'}>
             <${Texte} id="e-assureur" nom="Assureur et son adresse" valeur=${a.assureur} changer=${assureur => sous('assurance', { assureur })} autocomplete="off" />
@@ -175,7 +176,7 @@
         </div>
       </section>
 
-      <div class="boutons" style="padding-top:22px">
+      <div class="boutons fin-saisie">
         ${!plusieurs && html`<a class="b" href="#nouvelle-entreprise"><${Icone} nom="ajouter" />Une autre entreprise</a>`}
         <button type="button" class="b nu danger" id="e-supprimer" onClick=${supprimer}><${Icone} nom="poubelle" />Supprimer cette entreprise</button>
       </div>
@@ -184,12 +185,12 @@
 
   function ListeEntreprises({ entreprise, liste }) {
     return html`<div class="page-in etroit">
-      <p style="margin-bottom:16px">Chaque entreprise a ses clients, son catalogue, ses numéros et ses couleurs. Rien ne se mélange.</p>
-      <ul class="liste">${liste.map(e => html`<li key=${e.id}><button type="button" class="rang" onClick=${() => { A.choisirEntreprise(e.id); A.aller('accueil'); }}>
-        <strong>${e.nomCommercial || e.nom || 'Sans nom'}</strong><span class="droite">${e.id === entreprise.id && html`<span class="statut vert">en cours</span>`}</span>
-        <span class="sous">${[e.exemple && 'exemple inventé', e.nomCommercial && e.nom, e.ville].filter(Boolean).join(', ')}</span>
+      <p class="petit chapeau">Chaque entreprise a ses clients, son catalogue, ses numéros et ses couleurs. Rien ne se mélange.</p>
+      <ul class="liste">${liste.map(e => html`<li key=${e.id}><button type="button" class="rang orne" onClick=${() => { A.choisirEntreprise(e.id); A.aller('accueil'); }}><${PionEntreprise} entreprise=${e} />
+        <strong>${e.nomCommercial || e.nom || 'Sans nom'}</strong><span class="droite">${e.id === entreprise.id && html`<span class="statut vert">En cours</span>`}</span>
+        <span class="sous">${[e.exemple && 'Exemple inventé', e.nomCommercial && e.nom, e.ville].filter(Boolean).join(', ')}</span>
       </button></li>`)}</ul>
-      <div style="padding-top:18px"><a class="b principal" href="#nouvelle-entreprise" id="entreprise-ajouter"><${Icone} nom="ajouter" />Ajouter une entreprise</a></div>
+      <a class="b principal suite" href="#nouvelle-entreprise" id="entreprise-ajouter"><${Icone} nom="ajouter" />Ajouter une entreprise</a>
     </div>`;
   }
 
