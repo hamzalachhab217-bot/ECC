@@ -262,6 +262,7 @@
       'Note ensuite la date de réception sur la facture : l\u2019accueil te rappellera de réclamer la somme.']],
     ['Mettre au propre un devis écrit à la main', [
       'Touche « Devis », puis « Photo ou description ». Claude lit les lignes, tu vérifies, et le devis est créé.',
+      'Si les prix de la feuille sont TTC, un bouton les passe en HT avant de créer le devis.',
       'Ça marche aussi pour ajouter des lignes à un devis déjà commencé. Aucun prix n\u2019est inventé.']],
     ['Qui voit mes factures ?', [
       'Toi seul. Pour travailler à plusieurs, partage l\u2019application avec le droit de modifier. Une personne qui n\u2019a que le droit de regarder ne voit aucune donnée.']],

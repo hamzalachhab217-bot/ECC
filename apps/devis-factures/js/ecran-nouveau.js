@@ -6,7 +6,7 @@
 
   const { html, useState, useEffect, useRef } = racine.htmPreact;
   const { outils: O, calcul: C, documents: D, assistant, modeles, ui, actions: A, ecrans: E } = racine.DF;
-  const { Icone, Zone, Fenetre, annoncer, useCapacite, enImages, demanderClaude } = ui;
+  const { Icone, Zone, Bascule, Fenetre, annoncer, useCapacite, enImages, demanderClaude } = ui;
 
   /* ---------- lecture par Claude ---------- */
 
@@ -19,6 +19,7 @@
     const [erreur, setErreur] = useState('');
     const [lu, setLu] = useState(null);
     const [choisis, setChoisis] = useState([]);
+    const [ttc, setTtc] = useState(false);
     const arret = useRef(null);
 
     useEffect(() => { if (claude) claude.limits().then(l => setAvecImages(!!(l && l.images)), () => setAvecImages(false)); }, [claude]);
@@ -49,6 +50,7 @@
         const r = assistant.lire(reponse, entreprise);
         if (!r.lignes.length) { setErreur('Je n\u2019ai trouvé aucune ligne. Reprends la photo de plus près, bien à plat.'); setEtape('saisie'); return; }
         setLu(r);
+        setTtc(r.prixTtc);
         setChoisis(r.lignes.map(l => l.id));
         setEtape('relecture');
       } catch (x) { setErreur(x.message); setEtape('saisie'); }
@@ -61,23 +63,30 @@
     }
 
     if (etape === 'relecture') {
-      const lignes = lu.lignes.filter(l => choisis.includes(l.id));
-      const total = C.calculer({ lignes, modeTva: D.modeTvaPour(entreprise) });
+      const ecrites = lu.lignes.filter(l => choisis.includes(l.id));
+      const lignes = ttc ? assistant.enHt(ecrites) : ecrites;
+      const total = C.calculer({ lignes, remise: creation ? lu.remise : null, modeTva: D.modeTvaPour(entreprise) });
       const sansPrix = lignes.filter(l => C.estLigne(l) && !C.aUnPrix(l)).length;
       const adresse = [lu.client.adresse, [lu.client.codePostal, lu.client.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-      const ecart = lu.totalLu !== null && Math.abs(lu.totalLu * 100 - total.ht) > 1 && Math.abs(lu.totalLu * 100 - total.ttc) > 1;
+      // des prix passés de TTC en HT peuvent s'écarter d'un centime par ligne
+      const ecart = lu.totalLu !== null && Math.abs(lu.totalLu * 100 - total.ht) > 1 && Math.abs(lu.totalLu * 100 - total.ttc) > (ttc ? 1 + lignes.length : 1);
+      const { remise } = lu;
+      const aussi = creation ? [lu.acompte !== null && 'acompte de ' + O.nombre(lu.acompte) + ' %', remise && 'remise de ' + (remise.type === 'pct' ? O.nombre(remise.valeur) + ' %' : O.euros(remise.valeur * 100)), lu.debut && 'début : ' + lu.debut, lu.duree && 'durée : ' + lu.duree].filter(Boolean) : [];
       return html`<${Fenetre} titre="Vérifie avant d\u2019ajouter" genre="large" fermer=${fermer} pied=${html`<button type="button" class="b" onClick=${() => setEtape('saisie')}>Relire autrement</button><button type="button" class="b principal" id="lecture-ajouter" disabled=${!lignes.length} onClick=${() => fait(lu, lignes)}>${creation ? 'Créer le devis' : 'Ajouter ' + O.pluriel(lignes.length, 'ligne')}</button>`}>
         ${lu.aVerifier.length > 0 && html`<div class="note jaune"><strong>À vérifier</strong><ul style="list-style:disc;padding-left:20px">${lu.aVerifier.map((t, i) => html`<li key=${i}>${t}</li>`)}</ul></div>`}
         ${creation && lu.client.nom && html`<p><strong>${lu.client.nom}</strong>${adresse && html`<br /><span class="petit">${adresse}</span>`}</p>`}
         ${lu.objet && html`<p>${lu.objet}</p>`}
+        ${aussi.length > 0 && html`<p class="petit">Lu aussi : ${aussi.join(', ')}.</p>`}
+        ${entreprise.regimeTva !== 'franchise' && ecrites.some(C.aUnPrix) && html`<${Bascule} id="lecture-ttc" valeur=${ttc} changer=${setTtc} detail="Je les passe en HT, à un centime près par ligne">Les prix écrits sont TTC<//>`}
         <ul class="lu">${lu.lignes.map(l => {
           const titre = l.type === 'titre';
           const prix = !titre && C.aUnPrix(l);
           return html`<li key=${l.id}><label for=${'lu-' + l.id}><input id=${'lu-' + l.id} type="checkbox" checked=${choisis.includes(l.id)} onChange=${e => setChoisis(c => (e.target.checked ? lu.lignes.map(x => x.id).filter(x => x === l.id || c.includes(x)) : c.filter(x => x !== l.id)))} />
-            <span class=${titre ? 'titre' : ''}>${l.designation}${!titre && html`<br /><span class="petit">${(prix ? E.detailLigne(l, false) : O.nombre(l.quantite) + ' ' + l.unite + ', prix à mettre') + (l.option ? ' (option, hors total)' : '')}</span>`}</span>
+            <span class=${titre ? 'titre' : ''}>${l.designation}${!titre && html`<br /><span class="petit">${(prix ? E.detailLigne(l, false) + (ttc ? ' TTC' : '') : O.nombre(l.quantite) + ' ' + l.unite + ', prix à mettre') + (l.option ? ' (option, hors total)' : '')}</span>`}</span>
             <span class="montant">${prix ? O.euros(C.produit(l.quantite, l.prix)) : ''}</span></label></li>`;
         })}</ul>
         <div class="totaux"><div><span>Total calculé, hors taxes</span><span class="montant">${O.euros(total.ht)}</span></div>
+          ${ttc && html`<div><span>Total calculé, TTC</span><span class="montant">${O.euros(total.ttc)}</span></div>`}
           ${lu.totalLu !== null && html`<div class="doux"><span>Total écrit sur le document</span><span class="montant">${O.euros(Math.round(lu.totalLu * 100))}</span></div>`}</div>
         ${ecart && html`<p class="note rouge">Les deux totaux ne sont pas les mêmes. Compare les prix et les quantités avec l\u2019original.</p>`}
         ${sansPrix > 0 && html`<p class="petit">${O.pluriel(sansPrix, 'ligne')} sans prix : tu les complètes ensuite.</p>`}
@@ -102,7 +111,11 @@
       if (!donnees.clients.includes(c)) A.garder('clients', c);
     }
     const chantier = Object.values(lu.chantier).some(Boolean) ? lu.chantier : null;
-    return { ...D.nouveauDevis(entreprise, { client: c }), objet: lu.objet, chantier, lignes };
+    const devis = D.nouveauDevis(entreprise, { client: c });
+    return {
+      ...devis, objet: lu.objet, chantier, lignes, remise: lu.remise, acompte: lu.acompte === null ? devis.acompte : { type: 'pct', valeur: lu.acompte },
+      conditions: { ...devis.conditions, debut: lu.debut, duree: lu.duree }
+    };
   }
 
   /* ---------- listes à choisir ---------- */

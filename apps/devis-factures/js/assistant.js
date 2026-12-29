@@ -16,14 +16,19 @@
     return [
       'Tu aides un professionnel français à mettre au propre un devis. Tu reçois ' + (images ? 'une ou plusieurs images (photo de devis manuscrit, notes de chantier, capture ou page de PDF)' : 'une description') + (images && texte ? ' et une précision écrite.' : '.'),
       'Rends uniquement un objet JSON, sans texte autour, de cette forme :',
-      '{"client":{"nom":"","type":"particulier|pro|public","adresse":"","codePostal":"","ville":"","email":"","telephone":"","siret":""},"chantier":{"nom":"","adresse":"","codePostal":"","ville":""},"objet":"","lignes":[{"type":"titre","designation":""},{"type":"ligne","designation":"","description":"","quantite":1,"unite":"u","prix":null,"tva":null,"option":false}],"totalLu":null,"aVerifier":[""]}',
+      '{"client":{"nom":"","type":"particulier|pro|public","adresse":"","codePostal":"","ville":"","email":"","telephone":"","siret":""},"chantier":{"nom":"","adresse":"","codePostal":"","ville":""},"objet":"","lignes":[{"type":"titre","designation":""},{"type":"ligne","designation":"","description":"","quantite":1,"unite":"u","prix":null,"tva":null,"option":false}],"prixTtc":false,"remise":{"type":"pct|montant","valeur":null},"acompte":null,"debut":"","duree":"","totalLu":null,"aVerifier":[""]}',
       'Règles :',
       '- N\u2019invente jamais un prix, une quantité, un nom ou une adresse. Ce qui n\u2019est pas écrit reste vide, ou null pour prix et tva.',
-      '- « prix » est le prix unitaire hors taxes, en euros, un nombre avec un point. Si seul le total d\u2019une ligne est écrit, mets quantite 1, unite "forfait" et ce total comme prix. Si le document donne des prix TTC, garde le nombre écrit et signale-le dans aVerifier.',
+      '- Ignore ce qui est barré : seule la dernière valeur écrite compte.',
+      '- « prix » est le prix unitaire en euros, tel qu\u2019il est écrit, un nombre avec un point. Si seul le total d\u2019une ligne est écrit, mets quantite 1, unite "forfait" et ce total comme prix.',
+      franchise ? '' : '- prixTtc : true seulement si le document dit que ses prix sont TTC. Ne convertis aucun prix toi-même.',
       '- Si une prestation correspond clairement à un article du catalogue ci-dessous et qu\u2019aucun prix n\u2019est écrit, reprends le prix du catalogue.',
       '- Si aucune quantité n\u2019est écrite, mets 1 et signale-le dans aVerifier.',
       '- Unités possibles : ' + D.UNITES.join(', ') + '.',
-      franchise ? '- Cette entreprise ne facture pas la TVA : laisse tva à null.' : '- tva : 20, 10, 5.5, 2.1 ou 0 si le taux est écrit, sinon null.',
+      franchise ? '- Cette entreprise ne facture pas la TVA : laisse tva à null.' : '- tva : 20, 10, 5.5, 2.1 ou 0 si le taux est écrit, sur la ligne ou pour tout le document, sinon null.',
+      '- option : true seulement si la ligne est annoncée comme une option ou une variante.',
+      '- chantier : seulement si son adresse n\u2019est pas celle du client.',
+      '- acompte : le pourcentage demandé à la commande. remise : la remise sur tout le devis. debut et duree : quand les travaux commencent et combien de temps ils durent. Seulement si c\u2019est écrit, sinon null ou vide.',
       '- Écris les désignations en français clair et correct, sans abréviation, au style d\u2019un devis professionnel. Garde les marques, les épaisseurs et les dimensions telles qu\u2019elles sont écrites.',
       '- Regroupe en parties avec {"type":"titre"} seulement s\u2019il y a plusieurs corps de travaux.',
       '- totalLu : le total écrit sur le document, en euros, sinon null.',
@@ -49,7 +54,10 @@
       return { nom: texteCourt(x.nom, 120), adresse: texteCourt(x.adresse, 200), codePostal: texteCourt(x.codePostal, 10), ville: texteCourt(x.ville, 80) };
     };
     const c = r.client && typeof r.client === 'object' ? r.client : {};
-    const defaut = entreprise.regimeTva === 'franchise' ? 0 : entreprise.tauxDefaut;
+    const franchise = entreprise.regimeTva === 'franchise';
+    const defaut = franchise ? 0 : entreprise.tauxDefaut;
+    const enPourcent = !r.remise || r.remise.type !== 'montant';
+    const remise = r.remise && typeof r.remise === 'object' ? nombre(r.remise.valeur, 0.01, enPourcent ? 100 : 10000000) : null;
     const lignes = (Array.isArray(r.lignes) ? r.lignes : []).slice(0, 200).map(l => {
       if (!l || typeof l !== 'object') return null;
       const designation = texteCourt(l.designation, 300);
@@ -60,14 +68,30 @@
       return D.nouvelleLigne({
         designation, description: texteCourt(l.description, 1500), quantite: quantite === null ? 1 : quantite,
         unite: uniteDepuis(l.unite) || 'u', prix: nombre(l.prix, -10000000, 10000000),
-        tva: entreprise.regimeTva !== 'franchise' && D.TAUX_TVA.includes(tva) ? tva : defaut, option: l.option === true
+        tva: !franchise && D.TAUX_TVA.includes(tva) ? tva : defaut, option: l.option === true
       });
     }).filter(Boolean);
     return {
       client: { type: ['particulier', 'pro', 'public'].includes(c.type) ? c.type : 'particulier', ...adresse(c), email: O.emailValide(c.email) ? texteCourt(c.email, 120) : '', telephone: texteCourt(c.telephone, 30), siret: O.chiffres(c.siret).slice(0, 14) },
-      chantier: adresse(r.chantier), objet: texteCourt(r.objet, 200), lignes, totalLu: nombre(r.totalLu, 0, 100000000),
+      chantier: adresse(r.chantier), objet: texteCourt(r.objet, 200), lignes, prixTtc: !franchise && r.prixTtc === true,
+      remise: remise === null ? null : { type: enPourcent ? 'pct' : 'montant', valeur: remise }, acompte: nombre(r.acompte, 1, 100),
+      debut: texteCourt(r.debut, 120), duree: texteCourt(r.duree, 120), totalLu: nombre(r.totalLu, 0, 100000000),
       aVerifier: (Array.isArray(r.aVerifier) ? r.aVerifier : []).map(t => texteCourt(t, 200)).filter(Boolean).slice(0, 12)
     };
+  }
+
+  /**
+   * Passe en HT des prix écrits TTC. Le prix garde deux décimales, ou trois ou quatre
+   * quand il en faut plus pour que le total de la ligne reste juste au centime près.
+   */
+  function enHt(lignes) {
+    return lignes.map(l => {
+      if (l.type === 'titre' || l.prix === null || l.prix === undefined || !l.tva) return l;
+      const exact = (l.prix * 100) / (100 + l.tva);
+      const quantite = Number(l.quantite) || 0;
+      const essais = [2, 3, 4].map(n => Number(exact.toFixed(n)));
+      return { ...l, prix: essais.find(p => Math.abs(p - exact) * Math.abs(quantite) <= 0.01) || essais[2] };
+    });
   }
 
   /** Lit un JSON même si la réponse l'entoure de texte ou de ``` . */
@@ -120,7 +144,7 @@
     return r.slice(0, 500);
   }
 
-  const assistant = { consigne, consigneTexte, lire, extraireJson, uniteDepuis, lireTableau };
+  const assistant = { consigne, consigneTexte, lire, enHt, extraireJson, uniteDepuis, lireTableau };
 
   if (noeud) module.exports = assistant;
   else (racine.DF = racine.DF || {}).assistant = assistant;

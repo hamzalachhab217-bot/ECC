@@ -5,7 +5,7 @@ Application de devis et de factures pour artisans et petites entreprises en Fran
 ## Ce qu'elle fait
 
 - **Devis** : lignes, parties, options, remises, plusieurs taux de TVA, catalogue de prix, modèles par métier, aperçu en direct, signature au doigt, avenants.
-- **Photo d'un devis écrit à la main** : Claude lit la photo, un PDF ou quelques phrases et prépare les lignes. La personne vérifie. Un prix absent reste vide.
+- **Photo d'un devis écrit à la main** : Claude lit la photo, un PDF ou quelques phrases et prépare les lignes. La personne vérifie. Un prix absent reste vide, et des prix écrits TTC peuvent être passés en HT.
 - **Factures** : complète, acompte, situations d'avancement, solde, avoir, retenue de garantie, autoliquidation, franchise de TVA.
 - **Suivi** : paiements, retards, relances prêtes à envoyer par WhatsApp ou courriel, liste des choses à faire.
 - **Fichiers** : PDF avec données Factur-X, journal des ventes et livre des recettes pour Excel, archive de tous les PDF, sauvegarde complète.
