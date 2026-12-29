@@ -3,7 +3,7 @@ const globals = require('globals');
 
 module.exports = [
     {
-        ignores: ['.opencode/dist/**', '.cursor/**', 'node_modules/**', '.venv/**', 'venv/**', 'coverage/**', 'workflows/**/*.workflow.*', '.claude/workflows/**']
+        ignores: ['.opencode/dist/**', '.cursor/**', 'node_modules/**', '.venv/**', 'venv/**', 'coverage/**', 'workflows/**/*.workflow.*', '.claude/workflows/**', 'apps/*/lib/**']
     },
     js.configs.recommended,
     {
@@ -29,6 +29,16 @@ module.exports = [
             'complexity': ['warn', 20],
             'max-depth': ['warn', 5],
             'max-params': ['warn', 6]
+        }
+    },
+    {
+        // Apps under apps/ are plain browser scripts; their pure modules also load in Node for the tests.
+        files: ['apps/**/*.js'],
+        languageOptions: {
+            sourceType: 'script',
+            globals: {
+                ...globals.browser
+            }
         }
     },
     {
